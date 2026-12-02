@@ -4,23 +4,21 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import EvidenceUploader from './EvidenceUploader';
 import ColaboradoresField from './ColaboradoresField';
+import DocenteAutorSelect from './DocenteAutorSelect';
 import SearchableSelect from '../common/SearchableSelect';
 import { Save, Loader2, Presentation } from 'lucide-react';
-
-const formatOdsNombre = (o) => {
-  if (!o) return '';
-  const nom = o.nombre || '';
-  if (/^ODS\s*\d+\s*:/i.test(nom)) return nom;
-  return o.numero ? `ODS ${o.numero}: ${nom}` : nom;
-};
+import { formatOdsNombre, formatLineaNombre, normalizeUrl, isAdminRole } from '../../utils/formHelpers';
 
 const FormPonencia = ({ catalogos, onSuccess }) => {
   const { user } = useAuth();
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [docenteAutorDni, setDocenteAutorDni] = useState('');
   const [evidencias, setEvidencias] = useState([]);
   const [colaboradoresUnt, setColaboradoresUnt] = useState([]);
   const [colaboradoresExternos, setColaboradoresExternos] = useState('');
+
+  const effectiveDocenteDni = isAdminRole(user) ? docenteAutorDni : user?.dni;
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -44,12 +42,16 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!effectiveDocenteDni) {
+      error('Debe seleccionar el docente autor principal.');
+      return;
+    }
     if (!formData.titulo.trim() || !formData.nombreEvento.trim()) {
       error('Complete el título de la ponencia y el nombre del evento.');
       return;
     }
     if (!formData.lineaUntId || !formData.odsId) {
-      error('Debe seleccionar la Línea UNT y el ODS.');
+      error('Debe seleccionar la Línea de Investigación y el ODS.');
       return;
     }
     if (evidencias.length < 2 || evidencias.length > 3) {
@@ -66,13 +68,13 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
         tipoEvento: formData.tipoEvento,
         amplitud: formData.amplitud,
         publicadoProceedings: formData.publicadoProceedings,
-        enlacePublicacion: formData.enlacePublicacion.trim(),
-        enlacePonencia: formData.enlacePonencia.trim(),
+        enlacePublicacion: normalizeUrl(formData.enlacePublicacion),
+        enlacePonencia: normalizeUrl(formData.enlacePonencia),
         sublineaInvestigacion: formData.sublineaInvestigacion.trim(),
       };
 
       const params = new URLSearchParams({
-        docenteDni: user.dni,
+        docenteDni: effectiveDocenteDni,
         lineaUntId: formData.lineaUntId,
         odsId: formData.odsId,
       });
@@ -105,6 +107,7 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
         odsId: '',
         sublineaInvestigacion: '',
       });
+      setDocenteAutorDni('');
       setEvidencias([]);
       setColaboradoresUnt([]);
       setColaboradoresExternos('');
@@ -125,6 +128,13 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
           congresos, simposios o seminarios reconocidos, con o sin publicación en actas (proceedings).
         </div>
       </div>
+
+      <DocenteAutorSelect
+        user={user}
+        catalogos={catalogos}
+        value={docenteAutorDni}
+        onChange={(e) => setDocenteAutorDni(e.target.value)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Título */}
@@ -232,11 +242,11 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
             Enlace de la Publicación / Proceedings
           </label>
           <input
-            type="url"
+            type="text"
             name="enlacePublicacion"
             value={formData.enlacePublicacion}
             onChange={handleChange}
-            placeholder="https://proceedings.sciencedirect.com/..."
+            placeholder="https://proceedings.sciencedirect.com/... o 'no tiene'"
             className="input-unt text-sm"
           />
         </div>
@@ -246,27 +256,27 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
             Enlace a Diapositivas o Grabación
           </label>
           <input
-            type="url"
+            type="text"
             name="enlacePonencia"
             value={formData.enlacePonencia}
             onChange={handleChange}
-            placeholder="https://drive.google.com/..."
+            placeholder="https://drive.google.com/... o 'no tiene'"
             className="input-unt text-sm"
           />
         </div>
 
-        {/* Línea de Investigación (50 Líneas Oficiales UNT) */}
+        {/* Línea de Investigación (50 Líneas Oficiales) */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Línea de Investigación (50 Líneas Oficiales UNT) <span className="text-rose-500">*</span>
+            Línea de Investigación (50 Líneas Oficiales) <span className="text-rose-500">*</span>
           </label>
           <SearchableSelect
             name="lineaUntId"
             value={formData.lineaUntId}
             onChange={handleChange}
             options={catalogos?.lineasUnt || catalogos?.lineas || []}
-            placeholder="-- Escriba o seleccione Línea UNT --"
-            getOptionLabel={(l) => l?.nombre || ''}
+            placeholder="-- Escriba o seleccione Línea --"
+            getOptionLabel={formatLineaNombre}
             getOptionValue={(l) => l?.id}
           />
         </div>
@@ -291,7 +301,7 @@ const FormPonencia = ({ catalogos, onSuccess }) => {
       {/* Sección Equipo de Investigación / Colaboradores (RN-11) */}
       <ColaboradoresField
         catalogos={catalogos}
-        currentDocenteDni={user?.dni}
+        currentDocenteDni={effectiveDocenteDni}
         colaboradoresUnt={colaboradoresUnt}
         onChangeColaboradores={setColaboradoresUnt}
         colaboradoresExternos={colaboradoresExternos}

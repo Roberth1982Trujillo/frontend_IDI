@@ -85,7 +85,7 @@ const LoginAdminView = () => {
           </div>
           <h1 className="text-xl font-bold tracking-tight">Acceso Administrativo</h1>
           <p className="text-xs text-white/80 mt-1 max-w-xs mx-auto">
-            Plataforma de Gestión y Calidad de la I+D+i – Universidad Nacional de Trujillo
+            Plataforma de Gestión y Calidad de la I+D+i – Universidad
           </p>
         </div>
 

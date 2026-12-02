@@ -40,9 +40,12 @@ const AppRoutes = () => {
         <Route path="/identificacion-docente" element={<DocenteIdentificacionView />} />
         <Route path="/" element={<HomeRedirect />} />
 
-        {/* Protected for Docentes */}
-        <Route element={<ProtectedRoute allowedRoles={['DOCENTE', 'ROLE_DOCENTE']} />}>
+        {/* Protected for Docentes (and Admin for production registration) */}
+        <Route element={<ProtectedRoute allowedRoles={['DOCENTE', 'ROLE_DOCENTE', 'ADMIN', 'ROLE_ADMIN']} />}>
           <Route path="/docente/dashboard" element={<DocenteDashboardView />} />
+        </Route>
+
+        <Route element={<ProtectedRoute allowedRoles={['DOCENTE', 'ROLE_DOCENTE']} />}>
           <Route path="/docente/mis-registros" element={<MisRegistrosView />} />
         </Route>
 

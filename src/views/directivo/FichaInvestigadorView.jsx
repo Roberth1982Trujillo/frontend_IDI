@@ -90,7 +90,7 @@ const FichaInvestigadorView = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-unt-gold tracking-wider uppercase">
-                      Docente Ordinario UNT
+                      Docente Investigador
                     </span>
                     <span className="badge-unt bg-white/15 text-white text-[10px]">
                       DNI: {docente.dni}
@@ -100,7 +100,7 @@ const FichaInvestigadorView = () => {
                     {docente.nombres} {docente.apellidos}
                   </h2>
                   <p className="text-xs text-white/80 mt-1">
-                    {docente.facultad?.nombre || 'Facultad de Ingeniería'} •{' '}
+                    {docente.facultad?.nombre || 'Facultad'} •{' '}
                     {docente.escuela?.nombre || 'Escuela Profesional'}
                   </p>
                 </div>
@@ -109,10 +109,10 @@ const FichaInvestigadorView = () => {
               {/* Status badges */}
               <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-xs">
                 <span className="badge-unt bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  <CheckCircle className="w-3.5 h-3.5" /> Vigencia: {docente.vigencia || 'ACTIVO'}
+                  <CheckCircle className="w-3.5 h-3.5" /> Vigencia: {docente.vigenciaDocenteInvestigador || docente.vigencia || 'ACTIVO'}
                 </span>
                 <span className="badge-unt bg-unt-goldLight text-unt-dark font-bold">
-                  RENACYT: {docente.nivelRenacyt || 'Nivel I'}
+                  RENACYT: {docente.nivelRenacyt === 'NO' ? 'No RENACYT' : docente.nivelRenacyt || 'No'}
                 </span>
                 <span className="badge-unt bg-white/10 text-white">
                   {docente.categoria || 'Principal'} - {docente.condicion || 'Nombrado'}
@@ -157,7 +157,7 @@ const FichaInvestigadorView = () => {
                     <th className="py-2.5 px-4">Tipo & Año</th>
                     <th className="py-2.5 px-4">Rol</th>
                     <th className="py-2.5 px-4">Título & Equipo</th>
-                    <th className="py-2.5 px-4">Línea UNT</th>
+                    <th className="py-2.5 px-4">Línea de Investigación</th>
                     <th className="py-2.5 px-4">Evidencias</th>
                   </tr>
                 </thead>
@@ -205,7 +205,7 @@ const FichaInvestigadorView = () => {
                           )}
                         </td>
                         <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
-                          {p.lineaInvestigacion?.nombre || 'Línea UNT'}
+                          {p.lineaInvestigacion?.nombre || 'Línea de Investigación'}
                         </td>
                         <td className="py-3 px-4">
                           {p.evidencias?.length > 0 ? (

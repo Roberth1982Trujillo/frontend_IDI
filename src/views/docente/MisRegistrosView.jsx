@@ -168,7 +168,7 @@ const MisRegistrosView = () => {
                   <th className="py-3 px-4">Tipo & Año</th>
                   <th className="py-3 px-4">Rol en Producción</th>
                   <th className="py-3 px-4">Título & Equipo</th>
-                  <th className="py-3 px-4">Línea UNT / ODS</th>
+                  <th className="py-3 px-4">Línea de Inv. / ODS</th>
                   <th className="py-3 px-4">Evidencias</th>
                   <th className="py-3 px-4 text-right">Acciones</th>
                 </tr>
@@ -178,7 +178,7 @@ const MisRegistrosView = () => {
                   const isAutorPrincipal = item.docente?.dni === user?.dni;
                   const nombrePrincipal = item.docente?.apellidosNombres || 
                     `${item.docente?.nombres || ''} ${item.docente?.apellidos || ''}`.trim() || 
-                    'Docente UNT';
+                    'Docente Universitario';
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
@@ -239,10 +239,12 @@ const MisRegistrosView = () => {
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="text-slate-800 font-medium truncate max-w-xs">
-                          {item.lineaInvestigacion?.nombre || 'Línea UNT'}
+                          {item.lineaInvestigacion?.nombre || 'Línea de Investigación'}
                         </div>
                         <div className="text-[11px] text-unt-blue font-semibold mt-0.5">
-                          ODS {item.ods?.numero}: {item.ods?.nombre}
+                          {/^ODS\s*\d+\s*:/i.test(item.ods?.nombre || '')
+                            ? item.ods?.nombre
+                            : `ODS ${item.ods?.numero}: ${item.ods?.nombre}`}
                         </div>
                       </td>
 

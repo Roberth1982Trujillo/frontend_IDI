@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axiosClient from '../../api/axiosClient';
 import { useToast } from '../../context/ToastContext';
 import ExportModal from '../../components/directivo/ExportModal';
@@ -8,10 +8,6 @@ import {
   Filter,
   Download,
   RotateCcw,
-  Sparkles,
-  PieChart as PieIcon,
-  ChevronDown,
-  Layers,
 } from 'lucide-react';
 import {
   BarChart,
@@ -23,6 +19,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
+import { formatOdsNombre, formatLineaNombre } from '../../utils/formHelpers';
 
 const COLORS = [
   '#003B70',
@@ -36,6 +33,40 @@ const COLORS = [
   '#3B82F6',
 ];
 
+const INITIAL_FILTROS = {
+  tipoProduccion: '',
+  dimension: 'facultad',
+  facultadId: '',
+  escuelaId: '',
+  docenteDni: '',
+  genero: '',
+  rangoEtario: '',
+  nivelRenacyt: '',
+  condicion: '',
+  categoria: '',
+  modalidad: '',
+  areaInvestigacionId: '',
+  lineaInvestigacionId: '',
+  sublinea: '',
+  odsId: '',
+  programaEstudioId: '',
+  vigenciaDocenteInvestigador: '',
+  ultimosCincoAnios: false,
+};
+
+const buildCleanPayload = (source) => {
+  const payload = { ...source };
+  Object.keys(payload).forEach((k) => {
+    if (payload[k] === '' || payload[k] === null || payload[k] === undefined) {
+      delete payload[k];
+    }
+  });
+  if (!payload.ultimosCincoAnios) {
+    delete payload.ultimosCincoAnios;
+  }
+  return payload;
+};
+
 const IndicadoresBiView = () => {
   const { error } = useToast();
   const [catalogos, setCatalogos] = useState(null);
@@ -43,44 +74,23 @@ const IndicadoresBiView = () => {
   const [loading, setLoading] = useState(false);
   const [modalExportOpen, setModalExportOpen] = useState(false);
   const [sidebarFiltersOpen, setSidebarFiltersOpen] = useState(true);
-
-  // 16 Filtros combinables (RN-09)
-  const initialFiltros = {
-    tipoProduccion: 'ARTICULO_CIENTIFICO',
-    dimensionPrincipal: 'FACULTAD',
-    facultadId: '',
-    escuelaId: '',
-    docenteDni: '',
-    genero: '',
-    rangoEtario: '',
-    nivelRenacyt: '',
-    condicion: '',
-    categoria: '',
-    modalidad: '',
-    areaConcytecId: '',
-    lineaUntId: '',
-    sublinea: '',
-    odsId: '',
-    ultimos5Anios: false,
-  };
-
-  const [filtros, setFiltros] = useState(initialFiltros);
+  const [filtros, setFiltros] = useState(INITIAL_FILTROS);
 
   useEffect(() => {
-    axiosClient.get('/catalogos/todos').then((res) => {
-      setCatalogos(res.data);
-    }).catch(() => {});
+    axiosClient
+      .get('/catalogos/todos')
+      .then((res) => {
+        setCatalogos(res.data);
+      })
+      .catch(() => {});
   }, []);
+
+  const payloadActual = useMemo(() => buildCleanPayload(filtros), [filtros]);
 
   const fetchIndicadores = async (currentFiltros = filtros) => {
     setLoading(true);
     try {
-      const payload = { ...currentFiltros };
-      // Limpiar campos vacíos
-      Object.keys(payload).forEach((k) => {
-        if (payload[k] === '' || payload[k] === null) delete payload[k];
-      });
-
+      const payload = buildCleanPayload(currentFiltros);
       const res = await axiosClient.post('/reportes/indicadores', payload);
       setDataReporte(res.data);
     } catch {
@@ -91,8 +101,11 @@ const IndicadoresBiView = () => {
   };
 
   useEffect(() => {
-    fetchIndicadores();
-  }, [filtros.dimensionPrincipal, filtros.tipoProduccion, filtros.ultimos5Anios]);
+    const timer = setTimeout(() => {
+      fetchIndicadores(filtros);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [filtros]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -104,15 +117,16 @@ const IndicadoresBiView = () => {
   };
 
   const handleResetFilters = () => {
-    setFiltros(initialFiltros);
-    fetchIndicadores(initialFiltros);
+    setFiltros(INITIAL_FILTROS);
   };
 
-  const chartData = dataReporte?.items?.map((item) => ({
+  const chartData = (dataReporte?.datos || []).map((item) => ({
     etiqueta: item.etiqueta || 'Sin asignar',
-    total: item.total || 0,
+    total: item.cantidad || 0,
     porcentaje: item.porcentaje || 0,
-  })) || [];
+  }));
+
+  const totalProducciones = dataReporte?.total ?? 0;
 
   return (
     <div className="space-y-6">
@@ -156,6 +170,7 @@ const IndicadoresBiView = () => {
               <Filter className="w-3.5 h-3.5 text-unt-blue" /> 16 Filtros Combinables
             </span>
             <button
+              type="button"
               onClick={handleResetFilters}
               className="text-[11px] text-unt-blue hover:underline flex items-center gap-1"
               title="Restablecer filtros"
@@ -165,10 +180,10 @@ const IndicadoresBiView = () => {
           </div>
 
           <div className="space-y-3 text-xs">
-            {/* 1. Tipo Producción */}
+            {/* Tipo Producción */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                1. Tipo de Producción
+                Tipo de Producción
               </label>
               <select
                 name="tipoProduccion"
@@ -176,6 +191,7 @@ const IndicadoresBiView = () => {
                 onChange={handleChange}
                 className="input-unt text-xs py-1.5"
               >
+                <option value="">Todas las Tipologías</option>
                 <option value="ARTICULO_CIENTIFICO">Artículo Científico</option>
                 <option value="SOLICITUD_PATENTE">Solicitud de Patente</option>
                 <option value="LIBRO_INVESTIGACION">Libro de Investigación</option>
@@ -186,35 +202,40 @@ const IndicadoresBiView = () => {
               </select>
             </div>
 
-            {/* 2. Dimensión Principal */}
+            {/* Dimensión Principal */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                2. Dimensión Principal (Eje X)
+                Dimensión Principal (Eje X)
               </label>
               <select
-                name="dimensionPrincipal"
-                value={filtros.dimensionPrincipal}
+                name="dimension"
+                value={filtros.dimension}
                 onChange={handleChange}
                 className="input-unt text-xs py-1.5 font-bold text-unt-blue"
               >
-                <option value="FACULTAD">Por Facultad</option>
-                <option value="ESCUELA">Por Escuela Profesional</option>
-                <option value="GENERO">Por Género</option>
-                <option value="RANGO_ETARIO">Por Rango Etario</option>
-                <option value="NIVEL_RENACYT">Por Nivel RENACYT</option>
-                <option value="CONDICION">Por Condición (Nombrado/Contratado)</option>
-                <option value="CATEGORIA">Por Categoría Docente</option>
-                <option value="MODALIDAD">Por Modalidad de Trabajo</option>
-                <option value="AREA_CONCYTEC">Por Área CONCYTEC</option>
-                <option value="LINEA_UNT">Por Línea de Investigación</option>
-                <option value="ODS">Por Objetivo ODS</option>
+                <option value="facultad">Por Facultad</option>
+                <option value="escuela">Por Escuela Profesional</option>
+                <option value="investigador">Por Investigador</option>
+                <option value="genero">Por Género</option>
+                <option value="rangoEtario">Por Rango Etario</option>
+                <option value="nivelRenacyt">Por Nivel RENACYT</option>
+                <option value="condicion">Por Condición</option>
+                <option value="categoria">Por Categoría Docente</option>
+                <option value="modalidad">Por Modalidad</option>
+                <option value="areaInvestigacion">Por Área CONCYTEC</option>
+                <option value="lineaInvestigacion">Por Línea de Investigación</option>
+                <option value="sublinea">Por Sublínea</option>
+                <option value="ods">Por Objetivo ODS</option>
+                <option value="anio">Por Año</option>
+                <option value="programaEstudio">Por Programa de Estudio</option>
+                <option value="vigenciaDocenteInvestigador">Por Vigencia Investigador</option>
               </select>
             </div>
 
-            {/* 3. Facultad */}
+            {/* 1. Facultad */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                3. Filtrar por Facultad
+                1. Facultad
               </label>
               <select
                 name="facultadId"
@@ -231,10 +252,10 @@ const IndicadoresBiView = () => {
               </select>
             </div>
 
-            {/* 4. Escuela */}
+            {/* 2. Escuela */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                4. Filtrar por Escuela
+                2. Escuela Profesional
               </label>
               <select
                 name="escuelaId"
@@ -254,10 +275,30 @@ const IndicadoresBiView = () => {
               </select>
             </div>
 
-            {/* 5. Género */}
+            {/* 3. Investigador */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                5. Género Docente
+                3. Investigador (DNI)
+              </label>
+              <select
+                name="docenteDni"
+                value={filtros.docenteDni}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todos los Investigadores</option>
+                {catalogos?.docentes?.map((d) => (
+                  <option key={d.dni} value={d.dni}>
+                    {d.nombreCompleto} ({d.dni})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Género */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                4. Género Docente
               </label>
               <select
                 name="genero"
@@ -271,7 +312,33 @@ const IndicadoresBiView = () => {
               </select>
             </div>
 
-            {/* 6. Renacyt */}
+            {/* 5. Rango Etario */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                5. Rango Etario
+              </label>
+              <select
+                name="rangoEtario"
+                value={filtros.rangoEtario}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todos los rangos</option>
+                <option value="MENOR_A_25">Menor a 25</option>
+                <option value="DE_26_A_30">26 – 30</option>
+                <option value="DE_31_A_35">31 – 35</option>
+                <option value="DE_36_A_40">36 – 40</option>
+                <option value="DE_41_A_45">41 – 45</option>
+                <option value="DE_46_A_50">46 – 50</option>
+                <option value="DE_51_A_55">51 – 55</option>
+                <option value="DE_56_A_60">56 – 60</option>
+                <option value="DE_61_A_65">61 – 65</option>
+                <option value="DE_66_A_70">66 – 70</option>
+                <option value="MAYOR_A_70">Mayor a 70</option>
+              </select>
+            </div>
+
+            {/* 6. Nivel RENACYT */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 6. Nivel RENACYT
@@ -287,7 +354,11 @@ const IndicadoresBiView = () => {
                 <option value="NIVEL_I">Nivel I</option>
                 <option value="NIVEL_II">Nivel II</option>
                 <option value="NIVEL_III">Nivel III</option>
-                <option value="NO_RENACYT">No RENACYT</option>
+                <option value="NIVEL_IV">Nivel IV</option>
+                <option value="NIVEL_V">Nivel V</option>
+                <option value="NIVEL_VI">Nivel VI</option>
+                <option value="NIVEL_VII">Nivel VII</option>
+                <option value="NO">No RENACYT</option>
               </select>
             </div>
 
@@ -308,30 +379,103 @@ const IndicadoresBiView = () => {
               </select>
             </div>
 
-            {/* 8. Línea UNT */}
+            {/* 8. Categoría */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                8. Línea de Investigación UNT
+                8. Categoría Docente
               </label>
               <select
-                name="lineaUntId"
-                value={filtros.lineaUntId}
+                name="categoria"
+                value={filtros.categoria}
                 onChange={handleChange}
                 className="input-unt text-xs py-1.5"
               >
-                <option value="">Todas las 50 líneas</option>
-                {catalogos?.lineas?.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.nombre}
+                <option value="">Todas</option>
+                <option value="PRINCIPAL">Principal</option>
+                <option value="ASOCIADO">Asociado</option>
+                <option value="AUXILIAR">Auxiliar</option>
+                <option value="JEFE_DE_PRACTICA">Jefe de Práctica</option>
+                <option value="NC">No corresponde (NC)</option>
+              </select>
+            </div>
+
+            {/* 9. Modalidad */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                9. Modalidad
+              </label>
+              <select
+                name="modalidad"
+                value={filtros.modalidad}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todas</option>
+                <option value="DE">Dedicación Exclusiva (DE)</option>
+                <option value="TC">Tiempo Completo (TC)</option>
+                <option value="TP">Tiempo Parcial (TP)</option>
+              </select>
+            </div>
+
+            {/* 10. Área CONCYTEC */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                10. Área de Investigación
+              </label>
+              <select
+                name="areaInvestigacionId"
+                value={filtros.areaInvestigacionId}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todas las áreas</option>
+                {catalogos?.areasConcytec?.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nombre}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* 9. ODS */}
+            {/* 11. Línea de Investigación */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                9. Objetivo ODS
+                11. Línea de Investigación
+              </label>
+              <select
+                name="lineaInvestigacionId"
+                value={filtros.lineaInvestigacionId}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todas las líneas</option>
+                {(catalogos?.lineasUnt || catalogos?.lineas)?.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {formatLineaNombre(l)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 12. Sublínea */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                12. Sublínea de Investigación
+              </label>
+              <input
+                type="text"
+                name="sublinea"
+                value={filtros.sublinea}
+                onChange={handleChange}
+                placeholder="Filtrar por sublínea..."
+                className="input-unt text-xs py-1.5"
+              />
+            </div>
+
+            {/* 13. ODS */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                13. Objetivo ODS
               </label>
               <select
                 name="odsId"
@@ -342,29 +486,68 @@ const IndicadoresBiView = () => {
                 <option value="">Todos los ODS</option>
                 {catalogos?.ods?.map((o) => (
                   <option key={o.id} value={o.id}>
-                    ODS {o.numero}: {o.nombre}
+                    {formatOdsNombre(o)}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* 10. Checkbox Últimos 5 Años (RN-12) */}
+            {/* 14. Programa de Estudio */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                14. Programa de Estudio
+              </label>
+              <select
+                name="programaEstudioId"
+                value={filtros.programaEstudioId}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todos los programas</option>
+                {catalogos?.programas?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 15. Vigencia Docente Investigador */}
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                15. Vigencia Investigador
+              </label>
+              <select
+                name="vigenciaDocenteInvestigador"
+                value={filtros.vigenciaDocenteInvestigador}
+                onChange={handleChange}
+                className="input-unt text-xs py-1.5"
+              >
+                <option value="">Todas</option>
+                <option value="ACTIVO">Activo</option>
+                <option value="INACTIVO">Inactivo</option>
+                <option value="NC">No corresponde (NC)</option>
+              </select>
+            </div>
+
+            {/* 16. Checkbox Últimos 5 Años (RN-12) */}
             <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
               <input
                 type="checkbox"
-                id="ultimos5Anios"
-                name="ultimos5Anios"
-                checked={filtros.ultimos5Anios}
+                id="ultimosCincoAnios"
+                name="ultimosCincoAnios"
+                checked={filtros.ultimosCincoAnios}
                 onChange={handleChange}
                 className="w-4 h-4 rounded text-unt-blue focus:ring-unt-blue"
               />
-              <label htmlFor="ultimos5Anios" className="text-xs font-bold text-unt-blue">
-                Solo últimos 5 años (RN-12)
+              <label htmlFor="ultimosCincoAnios" className="text-xs font-bold text-unt-blue">
+                16. Solo últimos 5 años (RN-12)
               </label>
             </div>
 
             <button
-              onClick={() => fetchIndicadores()}
+              type="button"
+              onClick={() => fetchIndicadores(filtros)}
               className="btn-primary w-full text-xs py-2 mt-2"
             >
               Aplicar Filtros Combinados
@@ -381,7 +564,7 @@ const IndicadoresBiView = () => {
                 Total Producciones Filtradas
               </span>
               <span className="text-2xl font-extrabold text-unt-blue">
-                {dataReporte?.totalProducciones || 0}
+                {totalProducciones}
               </span>
             </div>
 
@@ -389,8 +572,8 @@ const IndicadoresBiView = () => {
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
                 Dimensión Activa
               </span>
-              <span className="text-base font-bold text-slate-800">
-                {filtros.dimensionPrincipal.replace(/_/g, ' ')}
+              <span className="text-base font-bold text-slate-800 uppercase">
+                {filtros.dimension.replace(/([A-Z])/g, ' $1')}
               </span>
             </div>
 
@@ -409,10 +592,13 @@ const IndicadoresBiView = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Distribución Gráfica por {filtros.dimensionPrincipal.replace(/_/g, ' ')}
+                  Distribución Gráfica por {filtros.dimension.replace(/([A-Z])/g, ' $1').toUpperCase()}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Totales agregados según la tipología "{filtros.tipoProduccion.replace(/_/g, ' ')}"
+                  Totales agregados según tipología:{' '}
+                  {filtros.tipoProduccion
+                    ? `"${filtros.tipoProduccion.replace(/_/g, ' ')}"`
+                    : '"TODAS LAS TIPOLOGÍAS"'}
                 </p>
               </div>
             </div>
@@ -506,7 +692,7 @@ const IndicadoresBiView = () => {
       <ExportModal
         isOpen={modalExportOpen}
         onClose={() => setModalExportOpen(false)}
-        filtroActual={filtros}
+        filtroActual={payloadActual}
       />
     </div>
   );

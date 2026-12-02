@@ -53,59 +53,32 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
-  const loginDocente = async (dni, docenteData, password) => {
-    try {
-      // 1. Intentar acceso directo de docente verificado (CU-05)
-      const res = await axiosClient.post('/auth/login-docente', { dni });
-      const { token: jwtToken, rol, nombres, apellidos } = res.data;
+  const loginDocente = async (dni, password, docenteData) => {
+    const res = await axiosClient.post('/auth/login', {
+      usuario: dni,
+      username: dni,
+      password,
+    });
+    const { token: jwtToken, rol, nombres, apellidos } = res.data;
 
-      const userData = {
-        usuario: dni,
-        rol: rol || 'ROLE_DOCENTE',
-        dni,
-        nombres: nombres || docenteData?.nombres,
-        apellidos: apellidos || docenteData?.apellidos,
-        facultad: docenteData?.facultad,
-        escuela: docenteData?.escuela,
-        condicion: docenteData?.condicion,
-        categoria: docenteData?.categoria,
-        nivelRenacyt: docenteData?.nivelRenacyt,
-      };
+    const userData = {
+      usuario: dni,
+      rol: rol || 'ROLE_DOCENTE',
+      dni,
+      nombres: nombres || docenteData?.nombres,
+      apellidos: apellidos || docenteData?.apellidos,
+      facultad: docenteData?.facultad,
+      escuela: docenteData?.escuela,
+      condicion: docenteData?.condicion,
+      categoria: docenteData?.categoria,
+      nivelRenacyt: docenteData?.nivelRenacyt,
+    };
 
-      localStorage.setItem('unt_token', jwtToken);
-      localStorage.setItem('unt_user', JSON.stringify(userData));
-      setToken(jwtToken);
-      setUser(userData);
-      return userData;
-    } catch {
-      // 2. Fallback a login estándar con contraseña por defecto
-      const pass = password || dni;
-      const res = await axiosClient.post('/auth/login', {
-        usuario: dni,
-        username: dni,
-        password: pass,
-      });
-      const { token: jwtToken, rol } = res.data;
-
-      const userData = {
-        usuario: dni,
-        rol: rol || 'ROLE_DOCENTE',
-        dni,
-        nombres: docenteData?.nombres || res.data.nombres,
-        apellidos: docenteData?.apellidos || res.data.apellidos,
-        facultad: docenteData?.facultad,
-        escuela: docenteData?.escuela,
-        condicion: docenteData?.condicion,
-        categoria: docenteData?.categoria,
-        nivelRenacyt: docenteData?.nivelRenacyt,
-      };
-
-      localStorage.setItem('unt_token', jwtToken);
-      localStorage.setItem('unt_user', JSON.stringify(userData));
-      setToken(jwtToken);
-      setUser(userData);
-      return userData;
-    }
+    localStorage.setItem('unt_token', jwtToken);
+    localStorage.setItem('unt_user', JSON.stringify(userData));
+    setToken(jwtToken);
+    setUser(userData);
+    return userData;
   };
 
   const logout = () => {

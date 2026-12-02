@@ -45,11 +45,11 @@ const ColaboradoresField = ({
         </h4>
       </div>
 
-      {/* Selector de Docentes UNT */}
+      {/* Selector de Docentes de la Universidad */}
       <div className="space-y-2">
         <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
           <UserPlus className="w-3.5 h-3.5 text-unt-blue" />
-          Docentes Colaboradores de la UNT (Opcional)
+          Docentes Colaboradores de la Universidad (Opcional)
         </label>
         <p className="text-[11px] text-slate-500">
           Busque por DNI o apellidos en el padrón institucional. El trabajo aparecerá en sus registros y sumará a sus facultades (RN-11).
@@ -60,9 +60,9 @@ const ColaboradoresField = ({
           value=""
           onChange={handleAddColaborador}
           options={availableDocentes}
-          getOptionLabel={(d) => `${d.nombreCompleto} (${d.dni}) - ${d.facultad || 'UNT'}`}
+          getOptionLabel={(d) => `${d.nombreCompleto} (${d.dni}) - ${d.facultad || 'Universidad'}`}
           getOptionValue={(d) => d.dni}
-          placeholder="+ Buscar y agregar docente de la UNT..."
+          placeholder="+ Buscar y agregar docente de la Universidad..."
           disabled={availableDocentes.length === 0}
         />
 
@@ -99,7 +99,7 @@ const ColaboradoresField = ({
           </div>
         ) : (
           <div className="text-[11px] text-slate-400 italic">
-            Sin coautores de la UNT agregados (registro como autor individual).
+            Sin coautores de la Universidad agregados (registro como autor individual).
           </div>
         )}
       </div>
@@ -107,7 +107,7 @@ const ColaboradoresField = ({
       {/* Campo texto libre para colaboradores externos */}
       <div className="space-y-1 pt-1">
         <label className="text-xs font-semibold text-slate-700">
-          Coautores o Colaboradores Externos (Fuera de la UNT - Opcional)
+          Coautores o Colaboradores Externos (Fuera de la Universidad - Opcional)
         </label>
         <input
           type="text"

@@ -27,6 +27,7 @@ import useEscapeKey from '../../hooks/useEscapeKey';
 
 const DocenteDashboardView = () => {
   const { user } = useAuth();
+  const isAdmin = user?.rol === 'ROLE_ADMIN' || user?.rol === 'ADMIN';
   const [catalogos, setCatalogos] = useState(null);
   const [activeModal, setActiveModal] = useState(null);
   const [totalRegistros, setTotalRegistros] = useState(0);
@@ -44,13 +45,13 @@ const DocenteDashboardView = () => {
       setCatalogos(data);
     }).catch(() => {});
 
-    // Load own count
-    if (user?.dni) {
+    // Load own count only for docente role
+    if (user?.dni && !isAdmin) {
       axiosClient.get(`/producciones/mis-registros/${user.dni}`).then((res) => {
         setTotalRegistros(res.data?.length || 0);
       }).catch(() => {});
     }
-  }, [user]);
+  }, [user, isAdmin]);
 
   const produccionesConfig = [
     {
@@ -86,7 +87,7 @@ const DocenteDashboardView = () => {
       subtitulo: 'Texto de docencia universitaria',
       icono: GraduationCap,
       color: 'from-purple-600 to-violet-700',
-      tag: 'Docencia UNT',
+      tag: 'Docencia Universitaria',
       component: FormLibroAcad,
     },
     {
@@ -120,7 +121,7 @@ const DocenteDashboardView = () => {
 
   const handleModalClose = () => {
     setActiveModal(null);
-    if (user?.dni) {
+    if (user?.dni && !isAdmin) {
       axiosClient.get(`/producciones/mis-registros/${user.dni}`).then((res) => {
         setTotalRegistros(res.data?.length || 0);
       });
@@ -150,11 +151,11 @@ const DocenteDashboardView = () => {
 
           <div className="flex items-center gap-3 shrink-0">
             <Link
-              to="/docente/mis-registros"
+              to={isAdmin ? '/supervision' : '/docente/mis-registros'}
               className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-semibold flex items-center gap-2 transition-all backdrop-blur-md"
             >
               <ListOrdered className="w-4 h-4 text-unt-gold" />
-              Mis Registros ({totalRegistros})
+              {isAdmin ? 'Ir a Supervisión' : `Mis Registros (${totalRegistros})`}
             </Link>
           </div>
         </div>
@@ -220,7 +221,7 @@ const DocenteDashboardView = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">{currentConfig.titulo}</h3>
-                  <p className="text-xs text-slate-500">Formulario oficial de captura de producción UNT</p>
+                  <p className="text-xs text-slate-500">Formulario oficial de captura de producción</p>
                 </div>
               </div>
               <button

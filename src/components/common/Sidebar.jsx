@@ -47,9 +47,15 @@ const Sidebar = ({ isOpen, onClose }) => {
     },
     {
       to: '/admin/catalogos',
-      label: 'Catálogos UNT',
+      label: 'Catálogos Institucionales',
       icon: FolderTree,
-      description: 'Facultades, Escuelas, ODS',
+      description: 'Facultades, Escuelas, Líneas, ODS',
+    },
+    {
+      to: '/docente/dashboard',
+      label: 'Registrar Producción',
+      icon: BookOpen,
+      description: 'Cuestionario I+D+i por docente',
     },
     {
       to: '/supervision',
@@ -196,7 +202,7 @@ const Sidebar = ({ isOpen, onClose }) => {
             <span>Oficina de Investigación</span>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            Plataforma oficial para la captura y monitoreo de la producción de investigación UNT.
+            Plataforma oficial para la captura y monitoreo de la producción de investigación universitaria.
           </p>
         </div>
       </aside>

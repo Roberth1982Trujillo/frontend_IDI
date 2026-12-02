@@ -18,7 +18,7 @@ const ExportModal = ({ isOpen, onClose, filtroActual }) => {
     try {
       const endpoint = formato === 'excel' ? '/reportes/exportar/excel' : '/reportes/exportar/pdf';
       const extension = formato === 'excel' ? 'xlsx' : 'pdf';
-      const filename = `reporte_idi_unt_${Date.now()}.${extension}`;
+      const filename = `reporte_idi_${Date.now()}.${extension}`;
 
       const res = await axiosClient.post(endpoint, filtroActual || {}, {
         responseType: 'blob',
@@ -88,7 +88,7 @@ const ExportModal = ({ isOpen, onClose, filtroActual }) => {
             >
               <FileText className="w-8 h-8 text-rose-600 mb-2" />
               <span className="text-xs font-bold block">PDF Ejecutivo</span>
-              <span className="text-[10px] text-slate-500 mt-0.5">Documento con membrete UNT</span>
+              <span className="text-[10px] text-slate-500 mt-0.5">Documento con membrete institucional</span>
             </div>
           </div>
 

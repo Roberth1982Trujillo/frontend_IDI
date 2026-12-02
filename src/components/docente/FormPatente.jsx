@@ -4,23 +4,21 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import EvidenceUploader from './EvidenceUploader';
 import ColaboradoresField from './ColaboradoresField';
+import DocenteAutorSelect from './DocenteAutorSelect';
 import SearchableSelect from '../common/SearchableSelect';
 import { Save, Loader2, Award } from 'lucide-react';
-
-const formatOdsNombre = (o) => {
-  if (!o) return '';
-  const nom = o.nombre || '';
-  if (/^ODS\s*\d+\s*:/i.test(nom)) return nom;
-  return o.numero ? `ODS ${o.numero}: ${nom}` : nom;
-};
+import { formatOdsNombre, formatLineaNombre, isAdminRole } from '../../utils/formHelpers';
 
 const FormPatente = ({ catalogos, onSuccess }) => {
   const { user } = useAuth();
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [docenteAutorDni, setDocenteAutorDni] = useState('');
   const [evidencias, setEvidencias] = useState([]);
   const [colaboradoresUnt, setColaboradoresUnt] = useState([]);
   const [colaboradoresExternos, setColaboradoresExternos] = useState('');
+
+  const effectiveDocenteDni = isAdminRole(user) ? docenteAutorDni : user?.dni;
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -41,12 +39,16 @@ const FormPatente = ({ catalogos, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!effectiveDocenteDni) {
+      error('Debe seleccionar el docente autor principal.');
+      return;
+    }
     if (!formData.titulo.trim() || !formData.numeroSolicitud.trim()) {
       error('Complete el título y número de solicitud de patente.');
       return;
     }
     if (!formData.lineaUntId || !formData.odsId) {
-      error('Debe seleccionar la Línea UNT y el ODS.');
+      error('Debe seleccionar la Línea de Investigación y el ODS.');
       return;
     }
     if (evidencias.length < 2 || evidencias.length > 3) {
@@ -66,7 +68,7 @@ const FormPatente = ({ catalogos, onSuccess }) => {
       };
 
       const params = new URLSearchParams({
-        docenteDni: user.dni,
+        docenteDni: effectiveDocenteDni,
         lineaUntId: formData.lineaUntId,
         odsId: formData.odsId,
       });
@@ -96,6 +98,7 @@ const FormPatente = ({ catalogos, onSuccess }) => {
         odsId: '',
         sublineaInvestigacion: '',
       });
+      setDocenteAutorDni('');
       setEvidencias([]);
       setColaboradoresUnt([]);
       setColaboradoresExternos('');
@@ -113,9 +116,16 @@ const FormPatente = ({ catalogos, onSuccess }) => {
         <Award className="w-5 h-5 text-unt-blue shrink-0" />
         <div className="text-xs text-unt-dark">
           <strong>Propiedad Intelectual:</strong> Declare las solicitudes de patente o modelos de utilidad
-          tramitados ante INDECOPI, ya sea a través de la UNT o de manera individual.
+          tramitados ante INDECOPI, ya sea a través de la Universidad o de manera individual.
         </div>
       </div>
+
+      <DocenteAutorSelect
+        user={user}
+        catalogos={catalogos}
+        value={docenteAutorDni}
+        onChange={(e) => setDocenteAutorDni(e.target.value)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Título */}
@@ -176,7 +186,7 @@ const FormPatente = ({ catalogos, onSuccess }) => {
             onChange={handleChange}
             className="input-unt text-sm"
           >
-            <option value="A_TRAVES_DE_UNT">A través de la UNT (Titular Institucional)</option>
+            <option value="A_TRAVES_DE_UNT">A través de la Universidad (Titular Institucional)</option>
             <option value="INDIVIDUAL">Individual / Particular</option>
           </select>
         </div>
@@ -194,22 +204,22 @@ const FormPatente = ({ catalogos, onSuccess }) => {
           >
             <option value="EN_PROCESO">En Trámite / Proceso de Examen</option>
             <option value="CONCEDIDA">Concedida / Título Otorgado</option>
-            <option value="DENEGADA">Denegada / Abandonada</option>
+            <option value="RECHAZADA">Rechazada / Abandonada</option>
           </select>
         </div>
 
-        {/* Línea de Investigación (50 Líneas Oficiales UNT) */}
+        {/* Línea de Investigación (50 Líneas Oficiales) */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Línea de Investigación (50 Líneas Oficiales UNT) <span className="text-rose-500">*</span>
+            Línea de Investigación (50 Líneas Oficiales) <span className="text-rose-500">*</span>
           </label>
           <SearchableSelect
             name="lineaUntId"
             value={formData.lineaUntId}
             onChange={handleChange}
             options={catalogos?.lineasUnt || catalogos?.lineas || []}
-            placeholder="-- Escriba o seleccione Línea UNT --"
-            getOptionLabel={(l) => l?.nombre || ''}
+            placeholder="-- Escriba o seleccione Línea --"
+            getOptionLabel={formatLineaNombre}
             getOptionValue={(l) => l?.id}
           />
         </div>
@@ -249,7 +259,7 @@ const FormPatente = ({ catalogos, onSuccess }) => {
       {/* Sección Equipo de Investigación / Colaboradores (RN-11) */}
       <ColaboradoresField
         catalogos={catalogos}
-        currentDocenteDni={user?.dni}
+        currentDocenteDni={effectiveDocenteDni}
         colaboradoresUnt={colaboradoresUnt}
         onChangeColaboradores={setColaboradoresUnt}
         colaboradoresExternos={colaboradoresExternos}

@@ -4,23 +4,21 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import EvidenceUploader from './EvidenceUploader';
 import ColaboradoresField from './ColaboradoresField';
+import DocenteAutorSelect from './DocenteAutorSelect';
 import SearchableSelect from '../common/SearchableSelect';
 import { Save, Loader2, GraduationCap } from 'lucide-react';
-
-const formatOdsNombre = (o) => {
-  if (!o) return '';
-  const nom = o.nombre || '';
-  if (/^ODS\s*\d+\s*:/i.test(nom)) return nom;
-  return o.numero ? `ODS ${o.numero}: ${nom}` : nom;
-};
+import { formatOdsNombre, formatLineaNombre, normalizeUrl, isAdminRole } from '../../utils/formHelpers';
 
 const FormLibroAcad = ({ catalogos, onSuccess }) => {
   const { user } = useAuth();
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [docenteAutorDni, setDocenteAutorDni] = useState('');
   const [evidencias, setEvidencias] = useState([]);
   const [colaboradoresUnt, setColaboradoresUnt] = useState([]);
   const [colaboradoresExternos, setColaboradoresExternos] = useState('');
+
+  const effectiveDocenteDni = isAdminRole(user) ? docenteAutorDni : user?.dni;
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -45,12 +43,16 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!effectiveDocenteDni) {
+      error('Debe seleccionar el docente autor principal.');
+      return;
+    }
     if (!formData.titulo.trim() || !formData.editorial.trim()) {
       error('Complete el título y la editorial del libro académico.');
       return;
     }
     if (!formData.lineaUntId || !formData.odsId) {
-      error('Debe seleccionar la Línea UNT y el ODS.');
+      error('Debe seleccionar la Línea de Investigación y el ODS.');
       return;
     }
     if (evidencias.length < 2 || evidencias.length > 3) {
@@ -66,12 +68,12 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
         editorial: formData.editorial.trim(),
         revisionParesExternos: formData.revisionParesExternos,
         productoInvestigacion: formData.productoInvestigacion,
-        enlaceWeb: formData.enlaceWeb.trim(),
+        enlaceWeb: normalizeUrl(formData.enlaceWeb),
         sublineaInvestigacion: formData.sublineaInvestigacion.trim(),
       };
 
       const params = new URLSearchParams({
-        docenteDni: user.dni,
+        docenteDni: effectiveDocenteDni,
         lineaUntId: formData.lineaUntId,
         odsId: formData.odsId,
       });
@@ -102,6 +104,7 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
         odsId: '',
         sublineaInvestigacion: '',
       });
+      setDocenteAutorDni('');
       setEvidencias([]);
       setColaboradoresUnt([]);
       setColaboradoresExternos('');
@@ -122,6 +125,13 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
           de enseñanza validado por departamento académico o facultad.
         </div>
       </div>
+
+      <DocenteAutorSelect
+        user={user}
+        catalogos={catalogos}
+        value={docenteAutorDni}
+        onChange={(e) => setDocenteAutorDni(e.target.value)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Título */}
@@ -174,14 +184,14 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
         {/* Enlace Web */}
         <div className="md:col-span-2">
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Enlace Web / Repositorio Digital UNT
+            Enlace Web / Repositorio Digital Institucional
           </label>
           <input
-            type="url"
+            type="text"
             name="enlaceWeb"
             value={formData.enlaceWeb}
             onChange={handleChange}
-            placeholder="https://dspace.unitru.edu.pe/..."
+            placeholder="https://repositorio.universidad.edu.pe/... o 'no tiene'"
             className="input-unt text-sm"
           />
         </div>
@@ -201,18 +211,18 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
           </label>
         </div>
 
-        {/* Línea de Investigación (50 Líneas Oficiales UNT) */}
+        {/* Línea de Investigación (50 Líneas Oficiales) */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Línea de Investigación (50 Líneas Oficiales UNT) <span className="text-rose-500">*</span>
+            Línea de Investigación (50 Líneas Oficiales) <span className="text-rose-500">*</span>
           </label>
           <SearchableSelect
             name="lineaUntId"
             value={formData.lineaUntId}
             onChange={handleChange}
             options={catalogos?.lineasUnt || catalogos?.lineas || []}
-            placeholder="-- Escriba o seleccione Línea UNT --"
-            getOptionLabel={(l) => l?.nombre || ''}
+            placeholder="-- Escriba o seleccione Línea --"
+            getOptionLabel={formatLineaNombre}
             getOptionValue={(l) => l?.id}
           />
         </div>
@@ -252,7 +262,7 @@ const FormLibroAcad = ({ catalogos, onSuccess }) => {
       {/* Sección Equipo de Investigación / Colaboradores (RN-11) */}
       <ColaboradoresField
         catalogos={catalogos}
-        currentDocenteDni={user?.dni}
+        currentDocenteDni={effectiveDocenteDni}
         colaboradoresUnt={colaboradoresUnt}
         onChangeColaboradores={setColaboradoresUnt}
         colaboradoresExternos={colaboradoresExternos}

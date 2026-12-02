@@ -6,19 +6,15 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import {
   CheckSquare,
   Search,
-  Filter,
-  Calendar,
   ExternalLink,
   Edit2,
-  AlertTriangle,
-  CheckCircle2,
+  RotateCcw,
 } from 'lucide-react';
 import { resolveFileUrl } from '../../utils/urlHelper';
 
 const SupervisionView = () => {
   const { error } = useToast();
   const [producciones, setProducciones] = useState([]);
-  const [catalogos, setCatalogos] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [filtroDni, setFiltroDni] = useState('');
@@ -32,12 +28,8 @@ const SupervisionView = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [resProd, resCat] = await Promise.all([
-        axiosClient.get('/producciones/supervision'),
-        axiosClient.get('/catalogos/todos'),
-      ]);
+      const resProd = await axiosClient.get('/producciones/supervision');
       setProducciones(resProd.data || []);
-      setCatalogos(resCat.data || {});
     } catch {
       error('Error al cargar la bandeja de supervisión de producciones.');
     } finally {
@@ -54,14 +46,33 @@ const SupervisionView = () => {
     setModalOpen(true);
   };
 
+  const handleResetFilters = () => {
+    setFiltroDni('');
+    setFiltroTipo('');
+    setFiltroAnio('');
+    setFiltroEstado('');
+  };
+
   const produccionesFiltradas = producciones.filter((p) => {
+    const q = filtroDni.trim().toLowerCase();
+    const nomApe = `${p.docente?.nombres || ''} ${p.docente?.apellidos || ''}`.toLowerCase();
+    const apeNom = `${p.docente?.apellidos || ''} ${p.docente?.nombres || ''}`.toLowerCase();
+    const matchColab = (p.colaboradoresUnt || []).some(
+      (c) =>
+        (c.dni || '').toLowerCase().includes(q) ||
+        `${c.nombres || ''} ${c.apellidos || ''}`.toLowerCase().includes(q) ||
+        `${c.apellidos || ''} ${c.nombres || ''}`.toLowerCase().includes(q)
+    );
     const matchesDni =
-      !filtroDni ||
-      p.docente?.dni?.includes(filtroDni) ||
-      `${p.docente?.nombres} ${p.docente?.apellidos}`.toLowerCase().includes(filtroDni.toLowerCase()) ||
-      p.titulo?.toLowerCase().includes(filtroDni.toLowerCase());
+      !q ||
+      (p.docente?.dni || '').toLowerCase().includes(q) ||
+      nomApe.includes(q) ||
+      apeNom.includes(q) ||
+      matchColab ||
+      (p.titulo || '').toLowerCase().includes(q) ||
+      (p.sublineaInvestigacion || '').toLowerCase().includes(q);
     const matchesTipo = !filtroTipo || p.tipoProduccion === filtroTipo;
-    const matchesAnio = !filtroAnio || p.anio === parseInt(filtroAnio, 10);
+    const matchesAnio = !filtroAnio.trim() || String(p.anio || '').includes(filtroAnio.trim());
     const matchesEstado =
       !filtroEstado ||
       (filtroEstado === 'ACTIVO' && p.activo !== false) ||
@@ -127,12 +138,41 @@ const SupervisionView = () => {
             <option value="ACTIVO">Activos</option>
             <option value="INACTIVO">Retirados</option>
           </select>
+
+          {(filtroDni || filtroTipo || filtroAnio || filtroEstado) && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="btn-secondary text-xs py-2 px-3 flex items-center gap-1"
+              title="Limpiar filtros"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Limpiar
+            </button>
+          )}
         </div>
       </div>
 
       {/* Table */}
       {loading ? (
         <LoadingSpinner message="Cargando bandeja de supervisión..." />
+      ) : produccionesFiltradas.length === 0 ? (
+        <div className="card-unt text-center p-10 space-y-2">
+          <p className="text-sm font-semibold text-slate-700">
+            No se encontraron registros que coincidan con la búsqueda.
+          </p>
+          <p className="text-xs text-slate-500">
+            Total de registros en el sistema: {producciones.length}. Pruebe limpiando o ajustando los filtros.
+          </p>
+          {(filtroDni || filtroTipo || filtroAnio || filtroEstado) && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="btn-outline-unt text-xs py-1.5 px-3 mx-auto inline-flex mt-2"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Mostrar todos ({producciones.length})
+            </button>
+          )}
+        </div>
       ) : (
         <div className="card-unt p-0 overflow-hidden">
           <div className="overflow-x-auto">

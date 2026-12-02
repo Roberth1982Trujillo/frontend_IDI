@@ -34,11 +34,11 @@ describe('FormArticulo (CU-06 & RN-04: Artículo Científico)', () => {
 
     expect(screen.getByText(/Título del Artículo Científico/i)).toBeInTheDocument();
     expect(screen.getByText(/Nombre de la Revista/i)).toBeInTheDocument();
-    expect(screen.getByText(/Escriba o seleccione Línea UNT/i)).toBeInTheDocument();
+    expect(screen.getByText(/Escriba o seleccione Línea/i)).toBeInTheDocument();
     expect(screen.getByText(/Escriba o seleccione ODS/i)).toBeInTheDocument();
 
-    // Al hacer clic en el selector de línea UNT, muestra las opciones filtrables
-    fireEvent.click(screen.getByText(/Escriba o seleccione Línea UNT/i));
+    // Al hacer clic en el selector de línea, muestra las opciones filtrables
+    fireEvent.click(screen.getByText(/Escriba o seleccione Línea/i));
     expect(screen.getByText(/Nanomateriales y Catálisis/i)).toBeInTheDocument();
   });
 
@@ -48,10 +48,10 @@ describe('FormArticulo (CU-06 & RN-04: Artículo Científico)', () => {
     const tituloInput = screen.getByPlaceholderText(/Ej. Optimización de procesos/i);
     const revistaInput = screen.getByPlaceholderText(/Ej. Journal of Cleaner/i);
 
-    fireEvent.change(tituloInput, { target: { value: 'Estudio de Nanopartículas en UNT' } });
+    fireEvent.change(tituloInput, { target: { value: 'Estudio de Nanopartículas' } });
     fireEvent.change(revistaInput, { target: { value: 'Nature Materials' } });
 
-    expect(tituloInput.value).toBe('Estudio de Nanopartículas en UNT');
+    expect(tituloInput.value).toBe('Estudio de Nanopartículas');
     expect(revistaInput.value).toBe('Nature Materials');
     expect(screen.getByRole('button', { name: /Registrar Artículo Científico/i })).toBeInTheDocument();
   });

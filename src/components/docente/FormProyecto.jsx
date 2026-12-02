@@ -4,23 +4,21 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import EvidenceUploader from './EvidenceUploader';
 import ColaboradoresField from './ColaboradoresField';
+import DocenteAutorSelect from './DocenteAutorSelect';
 import SearchableSelect from '../common/SearchableSelect';
 import { Save, Loader2, Coins } from 'lucide-react';
-
-const formatOdsNombre = (o) => {
-  if (!o) return '';
-  const nom = o.nombre || '';
-  if (/^ODS\s*\d+\s*:/i.test(nom)) return nom;
-  return o.numero ? `ODS ${o.numero}: ${nom}` : nom;
-};
+import { formatOdsNombre, formatLineaNombre, normalizeUrl, isAdminRole } from '../../utils/formHelpers';
 
 const FormProyecto = ({ catalogos, onSuccess }) => {
   const { user } = useAuth();
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [docenteAutorDni, setDocenteAutorDni] = useState('');
   const [evidencias, setEvidencias] = useState([]);
   const [colaboradoresUnt, setColaboradoresUnt] = useState([]);
   const [colaboradoresExternos, setColaboradoresExternos] = useState('');
+
+  const effectiveDocenteDni = isAdminRole(user) ? docenteAutorDni : user?.dni;
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -44,12 +42,16 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!effectiveDocenteDni) {
+      error('Debe seleccionar el docente autor principal.');
+      return;
+    }
     if (!formData.titulo.trim() || !formData.nombreConvocatoria.trim()) {
       error('Complete el título del proyecto y el nombre de la convocatoria.');
       return;
     }
     if (!formData.lineaUntId || !formData.odsId) {
-      error('Debe seleccionar la Línea UNT y el ODS.');
+      error('Debe seleccionar la Línea de Investigación y el ODS.');
       return;
     }
     if (evidencias.length < 2 || evidencias.length > 3) {
@@ -67,12 +69,12 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
         tipoProyecto: formData.tipoProyecto,
         montoGanado: formData.montoGanado,
         nombreConvocatoria: formData.nombreConvocatoria.trim(),
-        enlaceGanadores: formData.enlaceGanadores.trim(),
+        enlaceGanadores: normalizeUrl(formData.enlaceGanadores),
         sublineaInvestigacion: formData.sublineaInvestigacion.trim(),
       };
 
       const params = new URLSearchParams({
-        docenteDni: user.dni,
+        docenteDni: effectiveDocenteDni,
         lineaUntId: formData.lineaUntId,
         odsId: formData.odsId,
       });
@@ -105,6 +107,7 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
         odsId: '',
         sublineaInvestigacion: '',
       });
+      setDocenteAutorDni('');
       setEvidencias([]);
       setColaboradoresUnt([]);
       setColaboradoresExternos('');
@@ -122,9 +125,16 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
         <Coins className="w-5 h-5 text-unt-blue shrink-0" />
         <div className="text-xs text-unt-dark">
           <strong>Fondos Concursables:</strong> Proyectos de I+D+i adjudicados mediante convocatorias competitivas
-          nacionales (Prociencia, Proinnóvate, Canon UNT) o fondos internacionales.
+          nacionales (Prociencia, Proinnóvate, Canon Institucional) o fondos internacionales.
         </div>
       </div>
+
+      <DocenteAutorSelect
+        user={user}
+        catalogos={catalogos}
+        value={docenteAutorDni}
+        onChange={(e) => setDocenteAutorDni(e.target.value)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Título */}
@@ -172,7 +182,7 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
           >
             <option value="PROCIENCIA">PROCIENCIA (CONCYTEC)</option>
             <option value="PROINNOVATE">PROINNÓVATE (PRODUCE)</option>
-            <option value="UNT_CANON">UNT - CANON Minero Institucional</option>
+            <option value="UNT_CANON">CANON Minero Institucional</option>
             <option value="FONDO_EXTRANJERO">Fondo Extranjero / Cooperación Internacional</option>
             <option value="OTRO">Otra Entidad Financiadora</option>
           </select>
@@ -254,7 +264,7 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
             Enlace Web a la Lista Oficial de Ganadores / Resolución
           </label>
           <input
-            type="url"
+            type="text"
             name="enlaceGanadores"
             value={formData.enlaceGanadores}
             onChange={handleChange}
@@ -263,18 +273,18 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
           />
         </div>
 
-        {/* Línea de Investigación (50 Líneas Oficiales UNT) */}
+        {/* Línea de Investigación (50 Líneas Oficiales) */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Línea de Investigación (50 Líneas Oficiales UNT) <span className="text-rose-500">*</span>
+            Línea de Investigación (50 Líneas Oficiales) <span className="text-rose-500">*</span>
           </label>
           <SearchableSelect
             name="lineaUntId"
             value={formData.lineaUntId}
             onChange={handleChange}
             options={catalogos?.lineasUnt || catalogos?.lineas || []}
-            placeholder="-- Escriba o seleccione Línea UNT --"
-            getOptionLabel={(l) => l?.nombre || ''}
+            placeholder="-- Escriba o seleccione Línea --"
+            getOptionLabel={formatLineaNombre}
             getOptionValue={(l) => l?.id}
           />
         </div>
@@ -299,7 +309,7 @@ const FormProyecto = ({ catalogos, onSuccess }) => {
       {/* Sección Equipo de Investigación / Colaboradores (RN-11) */}
       <ColaboradoresField
         catalogos={catalogos}
-        currentDocenteDni={user?.dni}
+        currentDocenteDni={effectiveDocenteDni}
         colaboradoresUnt={colaboradoresUnt}
         onChangeColaboradores={setColaboradoresUnt}
         colaboradoresExternos={colaboradoresExternos}

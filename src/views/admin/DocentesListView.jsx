@@ -68,15 +68,18 @@ const DocentesListView = () => {
       `${d.nombres} ${d.apellidos}`.toLowerCase().includes(busqueda.toLowerCase());
     const matchesFacultad =
       !filtroFacultad || d.facultad?.id === parseInt(filtroFacultad, 10);
-    const matchesVigencia = !filtroVigencia || d.vigencia === filtroVigencia;
+    const vig = d.vigenciaDocenteInvestigador || d.vigencia;
+    const matchesVigencia = !filtroVigencia || vig === filtroVigencia;
     return matchesBusqueda && matchesFacultad && matchesVigencia;
   });
 
   const totalDocentes = docentes.length;
   const renacytCount = docentes.filter(
-    (d) => d.nivelRenacyt && d.nivelRenacyt !== 'NO_RENACYT'
+    (d) => d.nivelRenacyt && d.nivelRenacyt !== 'NO' && d.nivelRenacyt !== 'NO_RENACYT'
   ).length;
-  const activosCount = docentes.filter((d) => d.vigencia === 'ACTIVO').length;
+  const activosCount = docentes.filter(
+    (d) => (d.vigenciaDocenteInvestigador || d.vigencia) === 'ACTIVO'
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -87,7 +90,7 @@ const DocentesListView = () => {
             <Users className="w-6 h-6 text-unt-blue" /> Padrón General de Docentes
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Administración institucional del cuerpo docente e investigadores de la UNT (CU-03)
+            Administración institucional del cuerpo docente e investigadores de la Universidad (CU-03)
           </p>
         </div>
 
@@ -232,24 +235,24 @@ const DocentesListView = () => {
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
                         className={`badge-unt ${
-                          doc.nivelRenacyt && doc.nivelRenacyt !== 'NO_RENACYT'
+                          doc.nivelRenacyt && doc.nivelRenacyt !== 'NO' && doc.nivelRenacyt !== 'NO_RENACYT'
                             ? 'bg-purple-100 text-purple-700 border border-purple-200'
                             : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        {doc.nivelRenacyt || 'No Renacyt'}
+                        {doc.nivelRenacyt === 'NO' ? 'No RENACYT' : doc.nivelRenacyt || 'No Renacyt'}
                       </span>
                     </td>
 
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
                         className={`badge-unt ${
-                          doc.vigencia === 'ACTIVO'
+                          (doc.vigenciaDocenteInvestigador || doc.vigencia) === 'ACTIVO'
                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                             : 'bg-rose-100 text-rose-800 border border-rose-200'
                         }`}
                       >
-                        {doc.vigencia || 'Activo'}
+                        {doc.vigenciaDocenteInvestigador || doc.vigencia || 'Activo'}
                       </span>
                     </td>
 

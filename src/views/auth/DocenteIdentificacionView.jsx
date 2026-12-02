@@ -7,16 +7,15 @@ import {
   GraduationCap,
   Search,
   CheckCircle2,
-  AlertCircle,
-  Building,
-  Award,
   ArrowRight,
   Loader2,
   UserCheck,
+  Lock,
 } from 'lucide-react';
 
 const DocenteIdentificacionView = () => {
   const [dni, setDni] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [docenteData, setDocenteData] = useState(null);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -35,29 +34,35 @@ const DocenteIdentificacionView = () => {
 
     setLoading(true);
     setDocenteData(null);
+    setPassword('');
     try {
       const res = await axiosClient.post('/auth/validar-dni', { dni: dni.trim() });
       setDocenteData(res.data);
-      success('Docente identificado en el padrón institucional.');
+      success('Docente identificado en el padrón institucional. Ingrese su contraseña para continuar.');
     } catch (err) {
       error(
         err.response?.data?.message ||
-          'DNI no encontrado en el padrón docente UNT. Por favor contacte al administrador.'
+          'DNI no encontrado en el padrón docente institucional. Por favor contacte al administrador.'
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleConfirmarIngreso = async () => {
+  const handleConfirmarIngreso = async (e) => {
+    e.preventDefault();
     if (!docenteData) return;
+    if (!password) {
+      error('Debe ingresar su contraseña para acceder al cuestionario.');
+      return;
+    }
     setLoginLoading(true);
     try {
-      await loginDocente(docenteData.dni, docenteData);
+      await loginDocente(docenteData.dni, password, docenteData);
       success(`¡Bienvenido(a), Prof. ${docenteData.nombres}!`);
       navigate('/docente/dashboard');
     } catch (err) {
-      error('Error al generar la sesión. Verifique con el administrador.');
+      error(err.response?.data?.message || 'Contraseña incorrecta. Verifique sus credenciales o solicite restablecimiento al administrador.');
     } finally {
       setLoginLoading(false);
     }
@@ -66,15 +71,14 @@ const DocenteIdentificacionView = () => {
   return (
     <div className="min-h-[85vh] flex items-center justify-center p-4">
       <div className="max-w-xl w-full bg-white rounded-2xl shadow-elevated border border-slate-200/90 overflow-hidden">
-        {/* Banner Header */}
+          {/* Banner Header */}
         <div className="bg-gradient-to-r from-unt-blue to-unt-dark p-8 text-white text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 mb-3 shadow-inner">
             <GraduationCap className="w-8 h-8 text-unt-gold" />
           </div>
           <h1 className="text-xl font-bold tracking-tight">Portal del Docente Investigador</h1>
           <p className="text-xs text-white/80 mt-1 max-w-md mx-auto">
-            Identifíquese con su Documento Nacional de Identidad (DNI) para registrar y actualizar su
-            producción de I+D+i.
+            Identifíquese con su DNI y contraseña para registrar y actualizar su producción de I+D+i.
           </p>
         </div>
 
@@ -91,7 +95,10 @@ const DocenteIdentificacionView = () => {
                   type="text"
                   maxLength={8}
                   value={dni}
-                  onChange={(e) => setDni(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => {
+                    setDni(e.target.value.replace(/\D/g, ''));
+                    if (docenteData) setDocenteData(null);
+                  }}
                   placeholder="Ingrese su DNI..."
                   required
                   className="input-unt text-base tracking-wider font-mono font-medium"
@@ -112,14 +119,17 @@ const DocenteIdentificacionView = () => {
                 </button>
               </div>
               <p className="text-[11px] text-slate-500 mt-1.5">
-                Tip: Puede probar con el DNI de demostración precargado: <strong>12345678</strong>
+                Tip: Para cuentas nuevas, la contraseña inicial por defecto es su mismo número de DNI.
               </p>
             </div>
           </form>
 
-          {/* Ficha de Confirmación de Datos del Padrón */}
+          {/* Ficha de Confirmación + Contraseña */}
           {docenteData && (
-            <div className="mt-6 p-5 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-4 animate-in fade-in duration-200">
+            <form
+              onSubmit={handleConfirmarIngreso}
+              className="mt-6 p-5 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-4 animate-in fade-in duration-200"
+            >
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                   <UserCheck className="w-5 h-5" />
@@ -127,7 +137,7 @@ const DocenteIdentificacionView = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-emerald-800 uppercase tracking-wide">
-                      Datos Verificados en el Padrón UNT
+                      Datos Verificados en el Padrón Institucional
                     </span>
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   </div>
@@ -142,13 +152,13 @@ const DocenteIdentificacionView = () => {
                 <div>
                   <span className="text-slate-500 block text-[11px]">Facultad:</span>
                   <span className="font-semibold text-slate-800">
-                    {docenteData.facultad?.nombre || 'Facultad de Ingeniería'}
+                    {docenteData.facultad?.nombre || 'Sin asignar'}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[11px]">Escuela Profesional:</span>
                   <span className="font-semibold text-slate-800">
-                    {docenteData.escuela?.nombre || 'Ingeniería de Materiales'}
+                    {docenteData.escuela?.nombre || 'Sin asignar'}
                   </span>
                 </div>
                 <div>
@@ -160,28 +170,47 @@ const DocenteIdentificacionView = () => {
                 <div>
                   <span className="text-slate-500 block text-[11px]">Nivel RENACYT:</span>
                   <span className="font-semibold text-emerald-700">
-                    {docenteData.nivelRenacyt || 'Nivel I'}
+                    {docenteData.nivelRenacyt || 'NO'}
                   </span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-emerald-200/70">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Contraseña de Acceso <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="docente-password-input"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Ingrese su contraseña..."
+                    required
+                    autoFocus
+                    className="input-unt pl-10 text-sm bg-white"
+                  />
                 </div>
               </div>
 
               <button
                 id="confirmar-ingreso-btn"
-                onClick={handleConfirmarIngreso}
-                disabled={loginLoading}
+                type="submit"
+                disabled={loginLoading || !password}
                 className="btn-primary w-full py-3 text-sm mt-3 font-semibold shadow-md shadow-unt-blue/20"
               >
                 {loginLoading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Iniciando cuestionario...
+                    <Loader2 className="w-4 h-4 animate-spin" /> Verificando credenciales...
                   </>
                 ) : (
                   <>
-                    Confirmar e Ingresar al Cuestionario <ArrowRight className="w-4 h-4" />
+                    Ingresar al Cuestionario <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
-            </div>
+            </form>
           )}
 
           {/* Enlace al login administrativo */}

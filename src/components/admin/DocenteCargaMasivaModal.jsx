@@ -32,7 +32,7 @@ const DocenteCargaMasivaModal = ({ isOpen, onClose, onSuccess }) => {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', 'plantilla_docentes_unt.xlsx');
+      link.setAttribute('download', 'plantilla_docentes.xlsx');
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -68,8 +68,9 @@ const DocenteCargaMasivaModal = ({ isOpen, onClose, onSuccess }) => {
       });
 
       setResult(res.data);
+      const importados = res.data.filasGuardadas ?? res.data.procesadosExitosos ?? 0;
       success(
-        `Procesamiento completado: ${res.data.procesadosExitosos || 0} docentes importados correctamente.`
+        `Procesamiento completado: ${importados} docentes importados correctamente.`
       );
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -107,7 +108,7 @@ const DocenteCargaMasivaModal = ({ isOpen, onClose, onSuccess }) => {
           {/* Download template banner */}
           <div className="bg-unt-light/50 border border-unt-blue/20 rounded-xl p-4 flex items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-bold text-unt-dark block">Plantilla Oficial UNT</span>
+              <span className="text-xs font-bold text-unt-dark block">Plantilla Oficial Institucional</span>
               <p className="text-[11px] text-slate-600 mt-0.5">
                 Descargue el formato con las columnas y catálogos estandarizados para asegurar la carga sin errores.
               </p>
@@ -147,7 +148,7 @@ const DocenteCargaMasivaModal = ({ isOpen, onClose, onSuccess }) => {
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-emerald-700 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Filas exitosas: {result.procesadosExitosos || 0}
+                  <CheckCircle2 className="w-4 h-4" /> Filas exitosas: {result.filasGuardadas ?? result.procesadosExitosos ?? 0}
                 </span>
                 <span className="text-rose-600 flex items-center gap-1.5">
                   <AlertCircle className="w-4 h-4" /> Errores detectados: {result.errores?.length || 0}

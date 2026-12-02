@@ -15,8 +15,7 @@ import {
   X,
   Save,
   Loader2,
-  CheckCircle2,
-  AlertCircle,
+  Search,
 } from 'lucide-react';
 import useEscapeKey from '../../hooks/useEscapeKey';
 
@@ -40,13 +39,33 @@ const CatalogosView = () => {
   const [nombreNuevaEscuela, setNombreNuevaEscuela] = useState('');
   const [savingEscuela, setSavingEscuela] = useState(false);
 
+  // Modales y estados para Línea de Investigación (Obs. 6)
+  const [busquedaLinea, setBusquedaLinea] = useState('');
+  const [modalLineaOpen, setModalLineaOpen] = useState(false);
+  const [lineaEnEdicion, setLineaEnEdicion] = useState(null);
+  const [nombreLinea, setNombreLinea] = useState('');
+  const [numeroLinea, setNumeroLinea] = useState('');
+  const [savingLinea, setSavingLinea] = useState(false);
+
+  // Modales y estados para Programa de Estudio (Obs. 5)
+  const [busquedaPrograma, setBusquedaPrograma] = useState('');
+  const [modalProgramaOpen, setModalProgramaOpen] = useState(false);
+  const [programaEnEdicion, setProgramaEnEdicion] = useState(null);
+  const [nombrePrograma, setNombrePrograma] = useState('');
+  const [codigoPrograma, setCodigoPrograma] = useState('');
+  const [savingPrograma, setSavingPrograma] = useState(false);
+
   useEscapeKey(() => setModalFacultadOpen(false), modalFacultadOpen);
   useEscapeKey(() => setModalEscuelaOpen(false), modalEscuelaOpen);
+  useEscapeKey(() => setModalLineaOpen(false), modalLineaOpen);
+  useEscapeKey(() => setModalProgramaOpen(false), modalProgramaOpen);
 
   const fetchCatalogos = async () => {
     setLoading(true);
     try {
-      const res = await axiosClient.get('/catalogos/todos');
+      const res = await axiosClient.get('/catalogos/todos', {
+        params: { incluirInactivos: true },
+      });
       const data = res.data || {};
       setCatalogos(data);
       if (data?.facultades?.length && !selectedFacultadId) {
@@ -203,8 +222,126 @@ const CatalogosView = () => {
     }
   };
 
+  // --- Handlers de Líneas de Investigación (Obs. 6) ---
+  const handleOpenNuevaLinea = () => {
+    setLineaEnEdicion(null);
+    setNombreLinea('');
+    setNumeroLinea('');
+    setModalLineaOpen(true);
+  };
+
+  const handleOpenEditarLinea = (linea) => {
+    setLineaEnEdicion(linea);
+    setNombreLinea(linea.nombre || '');
+    setNumeroLinea(linea.numero != null ? String(linea.numero) : '');
+    setModalLineaOpen(true);
+  };
+
+  const handleSaveLinea = async (e) => {
+    e.preventDefault();
+    if (!nombreLinea.trim()) {
+      error('El nombre de la línea de investigación es obligatorio.');
+      return;
+    }
+
+    setSavingLinea(true);
+    try {
+      const payload = {
+        nombre: nombreLinea.trim(),
+        numero: numeroLinea ? parseInt(numeroLinea, 10) : null,
+      };
+      if (lineaEnEdicion) {
+        await axiosClient.put(`/catalogos/lineas-unt/${lineaEnEdicion.id}`, payload);
+        success(`Línea "${nombreLinea.trim()}" actualizada con éxito.`);
+      } else {
+        await axiosClient.post('/catalogos/lineas-unt', { ...payload, activo: true });
+        success(`Nueva línea "${nombreLinea.trim()}" registrada con éxito.`);
+      }
+      setModalLineaOpen(false);
+      fetchCatalogos();
+    } catch (err) {
+      error(err.response?.data?.message || 'Error al guardar la línea de investigación.');
+    } finally {
+      setSavingLinea(false);
+    }
+  };
+
+  const handleToggleEstadoLinea = async (linea) => {
+    const nuevoEstado = linea.activo === false;
+    try {
+      await axiosClient.patch(`/catalogos/lineas-unt/${linea.id}/estado`, null, {
+        params: { activo: nuevoEstado },
+      });
+      success(
+        `Línea "${linea.nombre}" ${nuevoEstado ? 'activada' : 'desactivada'} correctamente.`
+      );
+      fetchCatalogos();
+    } catch (err) {
+      error(err.response?.data?.message || 'No se pudo cambiar el estado de la línea.');
+    }
+  };
+
+  // --- Handlers de Programas de Estudio (Obs. 5) ---
+  const handleOpenNuevoPrograma = () => {
+    setProgramaEnEdicion(null);
+    setNombrePrograma('');
+    setCodigoPrograma('');
+    setModalProgramaOpen(true);
+  };
+
+  const handleOpenEditarPrograma = (prog) => {
+    setProgramaEnEdicion(prog);
+    setNombrePrograma(prog.nombre || '');
+    setCodigoPrograma(prog.codigo || '');
+    setModalProgramaOpen(true);
+  };
+
+  const handleSavePrograma = async (e) => {
+    e.preventDefault();
+    if (!nombrePrograma.trim()) {
+      error('El nombre del programa de estudio es obligatorio.');
+      return;
+    }
+
+    setSavingPrograma(true);
+    try {
+      const payload = {
+        nombre: nombrePrograma.trim(),
+        codigo: codigoPrograma.trim() || null,
+      };
+      if (programaEnEdicion) {
+        await axiosClient.put(`/catalogos/programas/${programaEnEdicion.id}`, payload);
+        success(`Programa "${nombrePrograma.trim()}" actualizado con éxito.`);
+      } else {
+        await axiosClient.post('/catalogos/programas', { ...payload, activo: true });
+        success(`Nuevo programa "${nombrePrograma.trim()}" registrado con éxito.`);
+      }
+      setModalProgramaOpen(false);
+      fetchCatalogos();
+    } catch (err) {
+      error(err.response?.data?.message || 'Error al guardar el programa de estudio.');
+    } finally {
+      setSavingPrograma(false);
+    }
+  };
+
+  const handleToggleEstadoPrograma = async (prog) => {
+    const nuevoEstado = prog.activo === false;
+    try {
+      await axiosClient.patch(`/catalogos/programas/${prog.id}/estado`, null, {
+        params: { activo: nuevoEstado },
+      });
+      success(
+        `Programa "${prog.nombre}" ${nuevoEstado ? 'activado' : 'desactivado'} correctamente.`
+      );
+      fetchCatalogos();
+    } catch (err) {
+      error(err.response?.data?.message || 'No se pudo cambiar el estado del programa.');
+    }
+  };
+
   if (loading && !catalogos) {
-    return <LoadingSpinner message="Cargando catálogos oficiales UNT..." />;
+    return <LoadingSpinner message="Cargando catálogos institucionales..." />;
   }
 
   const selectedFacultad = catalogos?.facultades?.find(
@@ -215,6 +352,20 @@ const CatalogosView = () => {
     catalogos?.escuelas?.filter(
       (esc) => esc.facultad?.id === parseInt(selectedFacultadId, 10)
     ) || [];
+
+  const allLineas = catalogos?.lineasUnt || catalogos?.lineas || [];
+  const lineasFiltradas = allLineas.filter((l) =>
+    !busquedaLinea.trim() ||
+    l.nombre?.toLowerCase().includes(busquedaLinea.trim().toLowerCase()) ||
+    String(l.numero || '').includes(busquedaLinea.trim())
+  );
+
+  const allProgramas = catalogos?.programas || [];
+  const programasFiltrados = allProgramas.filter((p) =>
+    !busquedaPrograma.trim() ||
+    p.nombre?.toLowerCase().includes(busquedaPrograma.trim().toLowerCase()) ||
+    p.codigo?.toLowerCase().includes(busquedaPrograma.trim().toLowerCase())
+  );
 
   return (
     <div className="space-y-6">
@@ -249,7 +400,7 @@ const CatalogosView = () => {
               : 'border-transparent text-slate-500 hover:text-slate-700'
           }`}
         >
-          <Compass className="w-4 h-4" /> Líneas de Investigación UNT ({catalogos?.lineasUnt?.length || catalogos?.lineas?.length || 0})
+          <Compass className="w-4 h-4" /> Líneas de Investigación ({allLineas.length})
         </button>
 
         <button
@@ -447,7 +598,7 @@ const CatalogosView = () => {
                       <div>
                         <span className="text-xs font-bold text-slate-800">{esc.nombre}</span>
                         <span className="block text-[11px] text-slate-400">
-                          Código interno UNT #{esc.id}
+                          Código interno #{esc.id}
                         </span>
                       </div>
                     </div>
@@ -491,30 +642,90 @@ const CatalogosView = () => {
         </div>
       )}
 
-      {/* Tab 2: Líneas UNT */}
+      {/* Tab 2: Líneas de Investigación (CRUD completo, sin categorizar) */}
       {activeTab === 'lineas' && (
         <div className="card-unt p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">
-            50 Líneas Oficiales de Investigación UNT
-          </h3>
-          <p className="text-xs text-slate-500">
-            Aprobadas por Resolución de Consejo Universitario para la adscripción obligatoria de proyectos
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Líneas Oficiales de Investigación ({allLineas.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Aprobadas por Resolución de Consejo Universitario para la adscripción de proyectos (CU-02)
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-            {(catalogos?.lineasUnt || catalogos?.lineas)?.map((l) => (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={busquedaLinea}
+                  onChange={(e) => setBusquedaLinea(e.target.value)}
+                  placeholder="Buscar línea..."
+                  className="input-unt pl-8 py-1.5 text-xs w-48"
+                />
+              </div>
+              <button
+                id="btn-nueva-linea"
+                type="button"
+                onClick={handleOpenNuevaLinea}
+                className="btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" /> Nueva Línea
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {lineasFiltradas.map((l) => (
               <div
                 key={l.id}
-                className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 flex items-start gap-3"
+                className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                  l.activo !== false
+                    ? 'border-slate-200/80 bg-slate-50/50'
+                    : 'border-rose-200/70 bg-rose-50/30 opacity-75'
+                }`}
               >
-                <div className="w-6 h-6 rounded-md bg-unt-blue text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  {l.id}
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-slate-800">{l.nombre}</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    Área: {l.areaConcytec?.nombre || 'Ciencias Generales'}
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-7 h-7 rounded-md bg-unt-blue text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {l.numero || l.id}
                   </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-800 break-words">{l.nombre}</div>
+                    <span
+                      className={`inline-block mt-1 badge-unt text-[10px] ${
+                        l.activo !== false
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {l.activo !== false ? 'Activa' : 'Inactiva'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditarLinea(l)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-unt-blue hover:bg-unt-light transition-colors"
+                    title="Editar línea de investigación"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleEstadoLinea(l)}
+                    className={`p-1.5 rounded-lg border bg-white transition-colors ${
+                      l.activo !== false
+                        ? 'border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                        : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
+                    }`}
+                    title={l.activo !== false ? 'Desactivar línea' : 'Activar línea'}
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             ))}
@@ -564,19 +775,93 @@ const CatalogosView = () => {
         </div>
       )}
 
-      {/* Tab 5: Programas */}
+      {/* Tab 5: Programas de Estudio (CRUD propio - Obs. 5) */}
       {activeTab === 'programas' && (
         <div className="card-unt p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">
-            Programas Profesionales y de Posgrado ({catalogos?.programas?.length || 0})
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2">
-            {catalogos?.programas?.map((p) => (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Programas Profesionales y de Posgrado ({allProgramas.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Gestión independiente de programas de estudio universitarios (CU-02)
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={busquedaPrograma}
+                  onChange={(e) => setBusquedaPrograma(e.target.value)}
+                  placeholder="Buscar programa..."
+                  className="input-unt pl-8 py-1.5 text-xs w-48"
+                />
+              </div>
+              <button
+                id="btn-nuevo-programa"
+                type="button"
+                onClick={handleOpenNuevoPrograma}
+                className="btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" /> Nuevo Programa
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+            {programasFiltrados.map((p) => (
               <div
                 key={p.id}
-                className="p-3 rounded-lg border border-slate-200/80 bg-slate-50 text-xs font-medium text-slate-700"
+                className={`p-3 rounded-lg border flex items-center justify-between gap-2 transition-colors ${
+                  p.activo !== false
+                    ? 'border-slate-200/80 bg-slate-50'
+                    : 'border-rose-200/70 bg-rose-50/30 opacity-75'
+                }`}
               >
-                {p.nombre}
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-800 truncate" title={p.nombre}>
+                    {p.nombre}
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    {p.codigo && (
+                      <span className="text-[10px] font-mono text-slate-400">{p.codigo}</span>
+                    )}
+                    <span
+                      className={`badge-unt text-[9px] ${
+                        p.activo !== false
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {p.activo !== false ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditarPrograma(p)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-unt-blue hover:bg-unt-light transition-colors"
+                    title="Editar programa de estudio"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleEstadoPrograma(p)}
+                    className={`p-1.5 rounded-lg border bg-white transition-colors ${
+                      p.activo !== false
+                        ? 'border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                        : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
+                    }`}
+                    title={p.activo !== false ? 'Desactivar programa' : 'Activar programa'}
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -720,6 +1005,152 @@ const CatalogosView = () => {
                     <Save className="w-3.5 h-3.5" />
                   )}
                   {escuelaEnEdicion ? 'Actualizar Escuela' : 'Guardar Escuela'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para Crear o Editar Línea de Investigación */}
+      {modalLineaOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Compass className="w-4 h-4 text-unt-blue" />
+                {lineaEnEdicion ? 'Editar Línea de Investigación' : 'Nueva Línea de Investigación'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalLineaOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLinea} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Número de Orden (Opcional)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={numeroLinea}
+                  onChange={(e) => setNumeroLinea(e.target.value)}
+                  placeholder="Se asignará automáticamente si se deja vacío"
+                  className="input-unt text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nombre de la Línea de Investigación <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={nombreLinea}
+                  onChange={(e) => setNombreLinea(e.target.value)}
+                  placeholder="Ej. Biotecnología industrial"
+                  required
+                  className="input-unt text-xs"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalLineaOpen(false)}
+                  className="btn-secondary text-xs py-2 px-3"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingLinea}
+                  className="btn-primary text-xs py-2 px-4 flex items-center gap-1.5"
+                >
+                  {savingLinea ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  {lineaEnEdicion ? 'Actualizar Línea' : 'Guardar Línea'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para Crear o Editar Programa de Estudio */}
+      {modalProgramaOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-unt-blue" />
+                {programaEnEdicion ? 'Editar Programa de Estudio' : 'Nuevo Programa de Estudio'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalProgramaOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePrograma} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nombre del Programa de Estudio <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={nombrePrograma}
+                  onChange={(e) => setNombrePrograma(e.target.value)}
+                  placeholder="Ej. Biotecnología"
+                  required
+                  className="input-unt text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Código (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={codigoPrograma}
+                  onChange={(e) => setCodigoPrograma(e.target.value)}
+                  placeholder="Ej. PROG-46 (automático si se deja vacío)"
+                  maxLength={20}
+                  className="input-unt text-xs"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalProgramaOpen(false)}
+                  className="btn-secondary text-xs py-2 px-3"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPrograma}
+                  className="btn-primary text-xs py-2 px-4 flex items-center gap-1.5"
+                >
+                  {savingPrograma ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  {programaEnEdicion ? 'Actualizar Programa' : 'Guardar Programa'}
                 </button>
               </div>
             </form>

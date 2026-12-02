@@ -2,24 +2,21 @@ import React, { useState } from 'react';
 import axiosClient from '../../api/axiosClient';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
-import EvidenceUploader from './EvidenceUploader';
 import ColaboradoresField from './ColaboradoresField';
+import DocenteAutorSelect from './DocenteAutorSelect';
 import SearchableSelect from '../common/SearchableSelect';
-import { Save, Loader2, BookOpen, AlertCircle } from 'lucide-react';
-
-const formatOdsNombre = (o) => {
-  if (!o) return '';
-  const nom = o.nombre || '';
-  if (/^ODS\s*\d+\s*:/i.test(nom)) return nom;
-  return o.numero ? `ODS ${o.numero}: ${nom}` : nom;
-};
+import { Save, Loader2, BookOpen } from 'lucide-react';
+import { formatOdsNombre, formatLineaNombre, normalizeUrl, isAdminRole } from '../../utils/formHelpers';
 
 const FormArticulo = ({ catalogos, onSuccess }) => {
   const { user } = useAuth();
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [docenteAutorDni, setDocenteAutorDni] = useState('');
   const [colaboradoresUnt, setColaboradoresUnt] = useState([]);
   const [colaboradoresExternos, setColaboradoresExternos] = useState('');
+
+  const effectiveDocenteDni = isAdminRole(user) ? docenteAutorDni : user?.dni;
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -43,17 +40,22 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!effectiveDocenteDni) {
+      error('Debe seleccionar el docente autor principal.');
+      return;
+    }
     if (!formData.titulo.trim() || !formData.revista.trim() || !formData.enlaceWeb.trim()) {
       error('Por favor complete los campos obligatorios.');
       return;
     }
     if (!formData.lineaUntId || !formData.odsId) {
-      error('Debe seleccionar la Línea de Investigación UNT y el ODS.');
+      error('Debe seleccionar la Línea de Investigación y el ODS.');
       return;
     }
 
+    const normalizedUrl = normalizeUrl(formData.enlaceWeb);
     // RN-04: Si no tiene DOI, se repite el enlace web
-    const finalDoi = formData.doi.trim() ? formData.doi.trim() : formData.enlaceWeb.trim();
+    const finalDoi = formData.doi.trim() ? formData.doi.trim() : normalizedUrl;
 
     setLoading(true);
     try {
@@ -66,11 +68,11 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
         cuartil: formData.cuartil,
         revista: formData.revista.trim(),
         doi: finalDoi,
-        enlaceWeb: formData.enlaceWeb.trim(),
+        enlaceWeb: normalizedUrl,
       };
 
       const params = new URLSearchParams({
-        docenteDni: user.dni,
+        docenteDni: effectiveDocenteDni,
         lineaUntId: formData.lineaUntId,
         odsId: formData.odsId,
       });
@@ -102,6 +104,7 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
         doi: '',
         enlaceWeb: '',
       });
+      setDocenteAutorDni('');
       setColaboradoresUnt([]);
       setColaboradoresExternos('');
       if (onSuccess) onSuccess();
@@ -118,10 +121,17 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
         <BookOpen className="w-5 h-5 text-unt-blue shrink-0" />
         <div className="text-xs text-unt-dark">
           <strong>Regla Institucional:</strong> Todo artículo debe estar indizado y vinculado a las
-          líneas oficiales de la UNT. Si la publicación no cuenta con DOI, se utilizará automáticamente
+          líneas oficiales de la Universidad. Si la publicación no cuenta con DOI, se utilizará automáticamente
           el enlace web.
         </div>
       </div>
+
+      <DocenteAutorSelect
+        user={user}
+        catalogos={catalogos}
+        value={docenteAutorDni}
+        onChange={(e) => setDocenteAutorDni(e.target.value)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Título */}
@@ -186,8 +196,6 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
           >
             <option value="ORIGINAL">Artículo Original</option>
             <option value="REVISION">Artículo de Revisión</option>
-            <option value="CARTA_EDITOR">Carta al Editor</option>
-            <option value="COMUNICACION_CORTA">Comunicación Corta</option>
             <option value="OTRO">Otro</option>
           </select>
         </div>
@@ -225,7 +233,7 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
             <option value="Q2">Q2 (Segundo Cuartil)</option>
             <option value="Q3">Q3 (Tercer Cuartil)</option>
             <option value="Q4">Q4 (Cuarto Cuartil)</option>
-            <option value="SIN_CUARTIL">Sin Cuartil / No Corresponde</option>
+            <option value="NC">No Corresponde / Sin Cuartil (NC)</option>
           </select>
         </div>
 
@@ -250,7 +258,7 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
             Enlace Web / URL de Acceso <span className="text-rose-500">*</span>
           </label>
           <input
-            type="url"
+            type="text"
             name="enlaceWeb"
             value={formData.enlaceWeb}
             onChange={handleChange}
@@ -260,18 +268,18 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
           />
         </div>
 
-        {/* Línea de Investigación (50 Líneas Oficiales UNT) */}
+        {/* Línea de Investigación (50 Líneas Oficiales) */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Línea de Investigación (50 Líneas Oficiales UNT) <span className="text-rose-500">*</span>
+            Línea de Investigación (50 Líneas Oficiales) <span className="text-rose-500">*</span>
           </label>
           <SearchableSelect
             name="lineaUntId"
             value={formData.lineaUntId}
             onChange={handleChange}
             options={catalogos?.lineasUnt || catalogos?.lineas || []}
-            placeholder="-- Escriba o seleccione Línea UNT --"
-            getOptionLabel={(l) => l?.nombre || ''}
+            placeholder="-- Escriba o seleccione Línea --"
+            getOptionLabel={formatLineaNombre}
             getOptionValue={(l) => l?.id}
           />
         </div>
@@ -311,7 +319,7 @@ const FormArticulo = ({ catalogos, onSuccess }) => {
       {/* Sección Equipo de Investigación / Colaboradores */}
       <ColaboradoresField
         catalogos={catalogos}
-        currentDocenteDni={user?.dni}
+        currentDocenteDni={effectiveDocenteDni}
         colaboradoresUnt={colaboradoresUnt}
         onChangeColaboradores={setColaboradoresUnt}
         colaboradoresExternos={colaboradoresExternos}

@@ -10,7 +10,8 @@ import {
   GraduationCap,
   Briefcase,
   FlaskConical,
-  Compass,
+  KeyRound,
+  RotateCcw,
 } from 'lucide-react';
 import useEscapeKey from '../../hooks/useEscapeKey';
 import SearchableSelect from '../common/SearchableSelect';
@@ -32,7 +33,7 @@ const getProgramasForEscuela = (escuela, allProgramas = []) => {
     if (progNom.startsWith('posgrado')) return false;
 
     // Coincidencias exactas o semánticas
-    if (progNom === escNom) return true;
+    if (progNom === escNom || progNom.includes(escNom) || escNom.includes(progNom)) return true;
     if (escNom.includes('pesquer') && progNom.includes('pesquer')) return true;
     if (escNom.includes('informática') && progNom.includes('informática')) return true;
     if (escNom.includes('farmacia') && progNom.includes('farmacia')) return true;
@@ -79,7 +80,7 @@ const getProgramasForEscuela = (escuela, allProgramas = []) => {
   return pregradoMatch.length > 0 ? pregradoMatch : allProgramas;
 };
 
-// Helpers para formatear ODS y Línea UNT sin duplicaciones visuales
+// Helpers para formatear ODS y Línea de Investigación sin duplicaciones visuales
 const formatOdsNombre = (o) => {
   if (!o) return '';
   const nom = (o.nombre || '').trim();
@@ -91,19 +92,21 @@ const formatLineaNombre = (l) => {
   if (!l) return '';
   const nom = (l.nombre || '').trim();
   if (/^Línea\s*\d+\s*:/i.test(nom)) return nom;
-  return l.numero ? `Línea ${l.numero}: ${nom}` : nom;
+  return l.numero ? `${l.numero}. ${nom}` : nom;
 };
 
 const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, catalogos }) => {
   useEscapeKey(onClose, isOpen);
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [resettingPwd, setResettingPwd] = useState(false);
 
   const initialFormState = {
     dni: '',
     nombres: '',
     apellidos: '',
     correo: '',
+    password: '',
     genero: 'MASCULINO',
     rangoEtario: 'DE_36_A_40',
     nivelRenacyt: 'NIVEL_I',
@@ -131,6 +134,7 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
         nombres: initialData.nombres || '',
         apellidos: initialData.apellidos || '',
         correo: initialData.correo || '',
+        password: '',
         genero: initialData.genero || 'MASCULINO',
         rangoEtario: initialData.rangoEtario || 'DE_36_A_40',
         nivelRenacyt: initialData.nivelRenacyt || 'NIVEL_I',
@@ -235,6 +239,7 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
       // Payload con alias para compatibilidad total con el DTO
       const payload = {
         ...formData,
+        password: formData.password?.trim() ? formData.password.trim() : null,
         vigencia: formData.vigenciaDocenteInvestigador,
         areaConcytecId: formData.areaInvestigacionId || null,
         areaInvestigacionId: formData.areaInvestigacionId || null,
@@ -261,6 +266,20 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
     }
   };
 
+  const handleResetPasswordToDni = async () => {
+    if (!initialData?.id) return;
+    setResettingPwd(true);
+    try {
+      await axiosClient.patch(`/docentes/${initialData.id}/reset-password`);
+      setFormData((prev) => ({ ...prev, password: '' }));
+      success(`Contraseña restablecida al DNI (${formData.dni || initialData.dni}) correctamente.`);
+    } catch (err) {
+      error(err.response?.data?.message || 'Error al restablecer la contraseña.');
+    } finally {
+      setResettingPwd(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -276,7 +295,7 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
               <h3 className="text-base font-bold text-slate-900">
                 {initialData ? 'Editar Perfil Docente' : 'Nuevo Registro de Docente'}
               </h3>
-              <p className="text-xs text-slate-500">Padrón institucional oficial UNT</p>
+              <p className="text-xs text-slate-500">Padrón institucional oficial</p>
             </div>
           </div>
           <button
@@ -306,9 +325,11 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
                   maxLength={8}
                   name="dni"
                   value={formData.dni}
-                  onChange={handleChange}
+                  onChange={(e) => {
+                    const onlyDigits = e.target.value.replace(/\D/g, '');
+                    handleChange({ target: { name: 'dni', value: onlyDigits, type: 'text' } });
+                  }}
                   required
-                  disabled={!!initialData}
                   className="input-unt text-xs font-mono"
                   placeholder="12345678"
                 />
@@ -617,14 +638,14 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Línea de Investigación (50 Líneas Oficiales UNT)
+                  Línea de Investigación (50 Líneas Oficiales)
                 </label>
                 <SearchableSelect
                   name="lineaInvestigacionId"
                   value={formData.lineaInvestigacionId}
                   onChange={handleChange}
                   options={catalogos?.lineasUnt || []}
-                  placeholder="-- Escriba o seleccione Línea UNT --"
+                  placeholder="-- Escriba o seleccione Línea --"
                   getOptionLabel={(l) => formatLineaNombre(l)}
                   getOptionValue={(l) => l.id}
                 />
@@ -692,6 +713,51 @@ const DocenteFormModal = ({ isOpen, onClose, onSuccess, initialData = null, cata
                   />
                 </div>
               </div>
+            )}
+          </div>
+
+          {/* BLOQUE 6: Acceso y Seguridad (Obs. 7) */}
+          <div className="pt-2 border-t border-slate-100 space-y-2">
+            <div className="flex items-center gap-2 pb-1 border-b border-slate-100 text-xs font-bold text-slate-800">
+              <KeyRound className="w-4 h-4 text-unt-blue" />
+              <span>6. Credenciales de Acceso Docente</span>
+            </div>
+
+            {initialData ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end bg-slate-50/70 p-3 rounded-xl border border-slate-200">
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Asignar Nueva Contraseña (opcional — dejar vacío para conservar la actual)
+                  </label>
+                  <input
+                    type="password"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    className="input-unt text-xs bg-white"
+                    placeholder="Ingrese nueva clave para el docente..."
+                  />
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={handleResetPasswordToDni}
+                    disabled={resettingPwd}
+                    className="btn-secondary text-xs py-2 px-3 w-full justify-center border-amber-300 text-amber-800 hover:bg-amber-50"
+                  >
+                    {resettingPwd ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    )}
+                    Restablecer clave al DNI
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                La contraseña inicial del docente será su propio número de <strong>DNI</strong>. Luego podrá restablecerla desde esta ficha.
+              </p>
             )}
           </div>
 
