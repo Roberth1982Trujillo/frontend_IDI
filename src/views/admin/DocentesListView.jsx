@@ -3,22 +3,21 @@ import axiosClient from '../../api/axiosClient';
 import { useToast } from '../../context/ToastContext';
 import DocenteCargaMasivaModal from '../../components/admin/DocenteCargaMasivaModal';
 import DocenteFormModal from '../../components/admin/DocenteFormModal';
+import ConfirmModal from '../../components/common/ConfirmModal';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import {
   Users,
   Search,
-  Filter,
   UserPlus,
   FileSpreadsheet,
   Edit2,
-  Building,
-  GraduationCap,
   ShieldCheck,
   CheckCircle2,
+  Power,
 } from 'lucide-react';
 
 const DocentesListView = () => {
-  const { error } = useToast();
+  const { success, error } = useToast();
   const [docentes, setDocentes] = useState([]);
   const [catalogos, setCatalogos] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,12 +28,13 @@ const DocentesListView = () => {
   const [modalMasivaOpen, setModalMasivaOpen] = useState(false);
   const [modalDocenteOpen, setModalDocenteOpen] = useState(false);
   const [selectedDocente, setSelectedDocente] = useState(null);
+  const [docenteToToggle, setDocenteToToggle] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
     try {
       const [resDocentes, resCat] = await Promise.all([
-        axiosClient.get('/docentes'),
+        axiosClient.get('/docentes', { params: { incluirInactivos: true } }),
         axiosClient.get('/catalogos/todos'),
       ]);
       setDocentes(resDocentes.data || []);
@@ -60,6 +60,25 @@ const DocentesListView = () => {
     setModalDocenteOpen(true);
   };
 
+  const handleConfirmToggleEstado = async () => {
+    if (!docenteToToggle) return;
+    const nuevoEstado = docenteToToggle.activo === false;
+    try {
+      await axiosClient.patch(`/docentes/${docenteToToggle.id}/estado`, null, {
+        params: { activo: nuevoEstado },
+      });
+      success(
+        `Docente ${docenteToToggle.nombres} ${docenteToToggle.apellidos} ${
+          nuevoEstado ? 'activado' : 'desactivado'
+        } correctamente.`
+      );
+      setDocenteToToggle(null);
+      fetchData();
+    } catch (err) {
+      error(err.response?.data?.message || 'No se pudo cambiar el estado del docente.');
+    }
+  };
+
   // Filter docentes
   const docentesFiltrados = docentes.filter((d) => {
     const matchesBusqueda =
@@ -75,10 +94,10 @@ const DocentesListView = () => {
 
   const totalDocentes = docentes.length;
   const renacytCount = docentes.filter(
-    (d) => d.nivelRenacyt && d.nivelRenacyt !== 'NO' && d.nivelRenacyt !== 'NO_RENACYT'
+    (d) => d.activo !== false && d.nivelRenacyt && d.nivelRenacyt !== 'NO' && d.nivelRenacyt !== 'NO_RENACYT'
   ).length;
   const activosCount = docentes.filter(
-    (d) => (d.vigenciaDocenteInvestigador || d.vigencia) === 'ACTIVO'
+    (d) => d.activo !== false
   ).length;
 
   return (
@@ -204,13 +223,23 @@ const DocentesListView = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {docentesFiltrados.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-slate-50/60 transition-colors">
+                  <tr
+                    key={doc.id}
+                    className={`transition-colors ${
+                      doc.activo === false ? 'bg-rose-50/40 opacity-75' : 'hover:bg-slate-50/60'
+                    }`}
+                  >
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="font-bold text-slate-900">
                         {doc.nombres} {doc.apellidos}
                       </div>
-                      <div className="text-[11px] text-slate-500 font-mono mt-0.5">
-                        DNI: {doc.dni}
+                      <div className="text-[11px] text-slate-500 font-mono mt-0.5 flex items-center gap-2">
+                        <span>DNI: {doc.dni}</span>
+                        {doc.activo === false && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-sans font-bold text-[10px]">
+                            Cuenta desactivada
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -257,12 +286,27 @@ const DocentesListView = () => {
                     </td>
 
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleEdit(doc)}
-                        className="btn-outline-unt text-[11px] py-1 px-2.5 inline-flex"
-                      >
-                        <Edit2 className="w-3 h-3" /> Editar
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleEdit(doc)}
+                          className="btn-outline-unt text-[11px] py-1 px-2.5 inline-flex"
+                        >
+                          <Edit2 className="w-3 h-3" /> Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDocenteToToggle(doc)}
+                          className={`p-1.5 rounded-lg border transition-colors ${
+                            doc.activo !== false
+                              ? 'border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                              : 'border-emerald-200 text-emerald-600 hover:bg-emerald-50'
+                          }`}
+                          title={doc.activo !== false ? 'Desactivar docente' : 'Reactivar docente'}
+                          aria-label={doc.activo !== false ? 'Desactivar docente' : 'Reactivar docente'}
+                        >
+                          <Power className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -285,6 +329,24 @@ const DocentesListView = () => {
         onSuccess={fetchData}
         initialData={selectedDocente}
         catalogos={catalogos}
+      />
+
+      <ConfirmModal
+        isOpen={!!docenteToToggle}
+        title={
+          docenteToToggle?.activo !== false
+            ? '¿Desactivar docente del padrón?'
+            : '¿Reactivar docente en el padrón?'
+        }
+        message={
+          docenteToToggle?.activo !== false
+            ? `El docente ${docenteToToggle?.nombres} ${docenteToToggle?.apellidos} (DNI ${docenteToToggle?.dni}) no podrá iniciar sesión y sus registros dejarán de contabilizarse en los gráficos institucionales.`
+            : `El docente ${docenteToToggle?.nombres} ${docenteToToggle?.apellidos} volverá a estar activo en el padrón y sus producciones se contabilizarán en los reportes.`
+        }
+        confirmText={docenteToToggle?.activo !== false ? 'Sí, Desactivar' : 'Sí, Reactivar'}
+        isDanger={docenteToToggle?.activo !== false}
+        onConfirm={handleConfirmToggleEstado}
+        onCancel={() => setDocenteToToggle(null)}
       />
     </div>
   );

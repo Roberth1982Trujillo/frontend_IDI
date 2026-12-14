@@ -15,6 +15,7 @@ import { resolveFileUrl } from '../../utils/urlHelper';
 const SupervisionView = () => {
   const { error } = useToast();
   const [producciones, setProducciones] = useState([]);
+  const [catalogos, setCatalogos] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [filtroDni, setFiltroDni] = useState('');
@@ -28,8 +29,14 @@ const SupervisionView = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const resProd = await axiosClient.get('/producciones/supervision');
+      const [resProd, resCat] = await Promise.all([
+        axiosClient.get('/producciones/supervision'),
+        axiosClient.get('/catalogos/todos').catch(() => ({ data: null })),
+      ]);
       setProducciones(resProd.data || []);
+      if (resCat?.data) {
+        setCatalogos(resCat.data);
+      }
     } catch {
       error('Error al cargar la bandeja de supervisión de producciones.');
     } finally {
@@ -61,11 +68,13 @@ const SupervisionView = () => {
       (c) =>
         (c.dni || '').toLowerCase().includes(q) ||
         `${c.nombres || ''} ${c.apellidos || ''}`.toLowerCase().includes(q) ||
-        `${c.apellidos || ''} ${c.nombres || ''}`.toLowerCase().includes(q)
+        `${c.apellidos || ''} ${c.nombres || ''}`.toLowerCase().includes(q) ||
+        (c.facultad?.nombre || '').toLowerCase().includes(q)
     );
     const matchesDni =
       !q ||
       (p.docente?.dni || '').toLowerCase().includes(q) ||
+      (p.docente?.facultad?.nombre || '').toLowerCase().includes(q) ||
       nomApe.includes(q) ||
       apeNom.includes(q) ||
       matchColab ||
@@ -190,13 +199,38 @@ const SupervisionView = () => {
               <tbody className="divide-y divide-slate-100">
                 {produccionesFiltradas.map((prod) => (
                   <tr key={prod.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="font-bold text-slate-900">
+                    <td className="py-3.5 px-4 align-top">
+                      <div className="font-bold text-slate-900 whitespace-nowrap">
                         {prod.docente?.nombres} {prod.docente?.apellidos}
                       </div>
-                      <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                      <div className="text-[11px] text-slate-500 font-mono mt-0.5 whitespace-nowrap">
                         DNI: {prod.docente?.dni}
                       </div>
+                      {prod.docente?.facultad?.nombre && (
+                        <div className="text-[10px] text-blue-700 font-medium mt-0.5">
+                          {prod.docente.facultad.nombre}
+                        </div>
+                      )}
+                      {prod.colaboradoresUnt?.length > 0 && (
+                        <div className="mt-1.5 pt-1.5 border-t border-slate-100 space-y-0.5">
+                          <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide block">
+                            Coautores ({prod.colaboradoresUnt.length}):
+                          </span>
+                          {prod.colaboradoresUnt.map((c) => (
+                            <div key={c.id || c.dni} className="text-[11px] text-slate-600 leading-tight">
+                              • {c.apellidos} {c.nombres}
+                              {c.facultad?.nombre ? (
+                                <span className="text-amber-700 font-medium"> ({c.facultad.nombre})</span>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {prod.colaboradoresExternos && (
+                        <div className="text-[10px] text-slate-500 mt-1">
+                          Externos: {prod.colaboradoresExternos}
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 whitespace-nowrap">
@@ -275,6 +309,7 @@ const SupervisionView = () => {
         onClose={() => setModalOpen(false)}
         onSuccess={fetchData}
         produccion={selectedProd}
+        catalogos={catalogos}
       />
     </div>
   );

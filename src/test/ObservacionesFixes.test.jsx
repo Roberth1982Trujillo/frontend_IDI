@@ -11,6 +11,9 @@ import FormArticulo from '../components/docente/FormArticulo';
 import FormPatente from '../components/docente/FormPatente';
 import SupervisionView from '../views/directivo/SupervisionView';
 import IndicadoresBiView from '../views/directivo/IndicadoresBiView';
+import CatalogosView from '../views/admin/CatalogosView';
+import DocentesListView from '../views/admin/DocentesListView';
+import GraficosCruzadosView from '../views/directivo/GraficosCruzadosView';
 import axiosClient from '../api/axiosClient';
 
 vi.mock('../api/axiosClient', () => ({
@@ -59,10 +62,11 @@ describe('Validación integral de las 9 observaciones corregidas', () => {
     localStorage.clear();
   });
 
-  it('Obs. 1: Navbar muestra el logo, omite "Universidad Nacional de Trujillo" y "UNT", y deja el texto hasta "Universidad"', () => {
+  it('Obs. 1: Navbar muestra el emblema estilizado "U", omite "Universidad Nacional de Trujillo" y "UNT", y deja el texto hasta "Universidad"', () => {
     renderWithProviders(<Navbar />);
-    const logo = screen.getByAltText('Logo Institucional');
+    const logo = screen.getByRole('img', { name: 'Logo Institucional' });
     expect(logo).toBeInTheDocument();
+    expect(logo.querySelector('svg')).toBeInTheDocument();
     expect(screen.getByText('Vicerrectorado de Investigación – Universidad')).toBeInTheDocument();
     expect(screen.queryByText(/Universidad Nacional de Trujillo/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^UNT$/)).not.toBeInTheDocument();
@@ -264,5 +268,141 @@ describe('Validación integral de las 9 observaciones corregidas', () => {
     expect(axiosClient.post).toHaveBeenCalledWith('/reportes/indicadores', {
       dimension: 'facultad',
     });
+  });
+
+  it('Obs. 2 (Doc 2): CatalogosView unifica Escuelas y Programas sin mostrar pestaña separada de Programas de Estudio', async () => {
+    axiosClient.get.mockResolvedValue({ data: mockCatalogos });
+
+    renderWithProviders(<CatalogosView />, { usuario: 'admin', rol: 'ROLE_ADMIN' });
+
+    expect(await screen.findByText(/Facultades y Escuelas \/ Programas/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Programas de Estudio$/i })).not.toBeInTheDocument();
+  });
+
+  it('Obs. 3 (Doc 2): DocentesListView incluye inactivos, muestra botón de estado y llama PATCH /docentes/{id}/estado', async () => {
+    axiosClient.get.mockImplementation((url) => {
+      if (url === '/docentes') {
+        return Promise.resolve({
+          data: [
+            {
+              id: 5,
+              dni: '12345678',
+              nombres: 'Juan Carlos',
+              apellidos: 'Pérez Rodríguez',
+              activo: true,
+              facultad: { nombre: 'Facultad de Ingeniería' },
+              escuela: { nombre: 'Ingeniería de Sistemas' },
+              nivelRenacyt: 'NINGUNO',
+            },
+          ],
+        });
+      }
+      if (url === '/catalogos/todos') {
+        return Promise.resolve({ data: mockCatalogos });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    axiosClient.patch.mockResolvedValue({ data: { id: 5, activo: false } });
+
+    renderWithProviders(<DocentesListView />, { usuario: 'admin', rol: 'ROLE_ADMIN' });
+
+    const btnEstado = await screen.findByTitle('Desactivar docente');
+    fireEvent.click(btnEstado);
+
+    expect(await screen.findByText(/¿Desactivar docente del padrón\?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sí, Desactivar/i }));
+
+    await waitFor(() => {
+      expect(axiosClient.get).toHaveBeenCalledWith('/docentes', {
+        params: { incluirInactivos: true },
+      });
+      expect(axiosClient.patch).toHaveBeenCalledWith('/docentes/5/estado', null, {
+        params: { activo: false },
+      });
+    });
+  });
+
+  it('Obs. 3 (Doc 2): SupervisionView muestra coautores/facultad y CorreccionModal permite quitarlos y guardar', async () => {
+    const produccionConCoautor = {
+      id: 77,
+      titulo: 'Estudio Interfacultad',
+      anio: 2026,
+      tipoProduccion: 'ARTICULO_CIENTIFICO',
+      activo: true,
+      docente: {
+        dni: '12345678',
+        nombres: 'Juan Carlos',
+        apellidos: 'Pérez Rodríguez',
+        facultad: { nombre: 'Facultad de Ingeniería' },
+      },
+      colaboradoresUnt: [
+        {
+          id: 9,
+          dni: '87654321',
+          nombres: 'Ana',
+          apellidos: 'García',
+          facultad: { nombre: 'Facultad de Ciencias Médicas' },
+        },
+      ],
+      colaboradoresExternos: '',
+      evidencias: [],
+    };
+
+    axiosClient.get.mockImplementation((url) => {
+      if (url === '/producciones/supervision') {
+        return Promise.resolve({ data: [produccionConCoautor] });
+      }
+      if (url === '/catalogos/todos') {
+        return Promise.resolve({ data: mockCatalogos });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    axiosClient.put.mockResolvedValue({ data: produccionConCoautor });
+
+    renderWithProviders(<SupervisionView />, { usuario: 'admin', rol: 'ROLE_ADMIN' });
+
+    expect(await screen.findByText(/Coautores \(1\):/i)).toBeInTheDocument();
+    expect(screen.getByText(/Facultad de Ciencias Médicas/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Supervisar/i }));
+
+    expect(await screen.findByRole('button', { name: /Guardar Corrección/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/García Ana/i).length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByTitle('Remover colaborador'));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Corrección/i }));
+
+    await waitFor(() => {
+      expect(axiosClient.put).toHaveBeenCalledWith(
+        '/producciones/77',
+        expect.objectContaining({
+          colaboradoresUntDnis: [],
+          colaboradoresExternos: '',
+        })
+      );
+    });
+  });
+
+  it('Obs. 4 (Doc 2): GraficosCruzadosView renderiza el gráfico comparativo y permite alternar entre Agrupado y Apilado', async () => {
+    axiosClient.post.mockResolvedValue({
+      data: {
+        categoriasX: ['Facultad de Ingeniería'],
+        categoriasY: ['MASCULINO', 'FEMENINO'],
+        tablaContingencia: {
+          'Facultad de Ingeniería': { MASCULINO: 3, FEMENINO: 2 },
+        },
+        totalGeneral: 5,
+      },
+    });
+
+    renderWithProviders(<GraficosCruzadosView />, { usuario: 'directivo', rol: 'ROLE_DIRECTIVO' });
+
+    expect(await screen.findByText(/Gráfico Comparativo: FACULTAD × GENERO/i)).toBeInTheDocument();
+    const btnAgrupado = screen.getByRole('button', { name: /Agrupado/i });
+    const btnApilado = screen.getByRole('button', { name: /Apilado/i });
+    expect(btnAgrupado).toBeInTheDocument();
+    expect(btnApilado).toBeInTheDocument();
+
+    fireEvent.click(btnApilado);
+    expect(btnApilado.className).toContain('bg-unt-blue');
   });
 });

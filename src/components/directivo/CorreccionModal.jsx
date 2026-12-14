@@ -15,12 +15,16 @@ import {
 } from 'lucide-react';
 import { resolveFileUrl } from '../../utils/urlHelper';
 import useEscapeKey from '../../hooks/useEscapeKey';
+import ColaboradoresField from '../docente/ColaboradoresField';
 
-const CorreccionModal = ({ isOpen, onClose, onSuccess, produccion }) => {
+const CorreccionModal = ({ isOpen, onClose, onSuccess, produccion, catalogos: propCatalogos }) => {
   useEscapeKey(onClose, isOpen);
 
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const [catalogos, setCatalogos] = useState(propCatalogos || null);
+  const [colaboradoresUnt, setColaboradoresUnt] = useState([]);
+  const [colaboradoresExternos, setColaboradoresExternos] = useState('');
   const [formData, setFormData] = useState({
     titulo: '',
     sublineaInvestigacion: '',
@@ -28,6 +32,17 @@ const CorreccionModal = ({ isOpen, onClose, onSuccess, produccion }) => {
     editorial: '',
     numeroSolicitud: '',
   });
+
+  useEffect(() => {
+    if (propCatalogos) {
+      setCatalogos(propCatalogos);
+    } else if (isOpen) {
+      axiosClient
+        .get('/catalogos/todos')
+        .then((res) => setCatalogos(res.data))
+        .catch(() => {});
+    }
+  }, [isOpen, propCatalogos]);
 
   useEffect(() => {
     if (produccion) {
@@ -38,6 +53,14 @@ const CorreccionModal = ({ isOpen, onClose, onSuccess, produccion }) => {
         editorial: produccion.editorial || '',
         numeroSolicitud: produccion.numeroSolicitud || '',
       });
+      setColaboradoresUnt(
+        (produccion.colaboradoresUnt || []).map((c) => ({
+          dni: c.dni,
+          nombreCompleto: `${c.apellidos || ''} ${c.nombres || ''}`.trim() || c.dni,
+          facultad: c.facultad?.nombre || '',
+        }))
+      );
+      setColaboradoresExternos(produccion.colaboradoresExternos || '');
     }
   }, [produccion]);
 
@@ -52,7 +75,11 @@ const CorreccionModal = ({ isOpen, onClose, onSuccess, produccion }) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await axiosClient.put(`/producciones/${produccion.id}`, formData);
+      await axiosClient.put(`/producciones/${produccion.id}`, {
+        ...formData,
+        colaboradoresExternos,
+        colaboradoresUntDnis: colaboradoresUnt.map((c) => c.dni || c),
+      });
       success('Producción actualizada con trazabilidad de auditoría (RN-10).');
       if (onSuccess) onSuccess();
       onClose();
@@ -140,6 +167,18 @@ const CorreccionModal = ({ isOpen, onClose, onSuccess, produccion }) => {
               value={formData.sublineaInvestigacion}
               onChange={handleChange}
               className="input-unt text-xs"
+            />
+          </div>
+
+          {/* Colaboradores / Coautores */}
+          <div className="pt-1">
+            <ColaboradoresField
+              catalogos={catalogos}
+              currentDocenteDni={produccion.docente?.dni}
+              colaboradoresUnt={colaboradoresUnt}
+              onChangeColaboradores={setColaboradoresUnt}
+              colaboradoresExternos={colaboradoresExternos}
+              onChangeExternos={setColaboradoresExternos}
             />
           </div>
 

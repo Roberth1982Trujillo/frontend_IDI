@@ -2,7 +2,6 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { LogOut, GraduationCap, ShieldCheck, BarChart3, Menu } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import logoUniversidad from '../../assets/logo-universidad.png';
 
 const Navbar = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
@@ -51,12 +50,32 @@ const Navbar = ({ onToggleSidebar }) => {
           )}
 
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shadow-xs group-hover:scale-105 transition-transform overflow-hidden shrink-0">
-              <img
-                src={logoUniversidad}
-                alt="Logo Institucional"
-                className="w-full h-full object-contain"
-              />
+            <div
+              role="img"
+              aria-label="Logo Institucional"
+              className="w-10 h-10 rounded-xl bg-gradient-to-br from-unt-blue to-unt-dark flex items-center justify-center shadow-md shadow-unt-blue/20 group-hover:scale-105 transition-transform shrink-0 border border-unt-gold/40"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 64 64"
+                fill="none"
+                className="w-8 h-8"
+                aria-hidden="true"
+              >
+                <path
+                  d="M18 14V34C18 42.8366 24.268 49 32 49C39.732 49 46 42.8366 46 34V14"
+                  stroke="#FFFFFF"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M14.5 14H21.5M42.5 14H49.5"
+                  stroke="#F59E0B"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+                <circle cx="32" cy="55" r="2.5" fill="#FBBF24" />
+              </svg>
             </div>
             <div>
               <div className="text-base font-bold text-unt-dark leading-tight">
